@@ -4,6 +4,8 @@
 // the XG Reverb Type (02 01 00), the CS2x's Performance one (4B 60 00 40) and its parameters, a knob its parameter;
 // page 4's WIDTH .. WALL are "--" (no turn, nothing sent) outside WHITE ROOM .. BASEMENT; CS2X turned ON sends it all.
 // FX > CS2X CHORUS 1..5 after them: each card the Chorus Parameter its type's family has it as, "--" where it lacks it.
+// FX > CS2X VARI 1..6 last: TYPE and routing, then Parameters 1..16 as the type has them (two bytes for 1..10), the
+// Performance's Vari. Param 1..5 and 10 too; a type turned loads its defaults; PART counts on INSERT only.
 // The bytes as the CS2x Data List's MIDI Data Table <1-2>.
 //   node web/emu/cs2x_test.mjs [build/emu/felucca.wasm]
 import fs from "fs";
@@ -252,6 +254,62 @@ goto(B.FX, "CS2X CHORUS 2");
 choSends(EN.K4, 2, 0x33, 66, "CHORUS 2 K4 PH DIFF + 2 (FLANGER): Parameter 14 at 02 01 33 = 66 (+6 deg)");
 m = choType(-9);                                        // FLANGER 1 > NO FX
 check("NO FX: the type 00 00 only", cho(m).length === 1 && cho(m)[0][7] === 0 && cho(m)[0][8] === 0, cho(m).map(hex).join(" | "));
+
+
+// ------------------------------------------------------------------ CS2X VARI 1..6
+const vx = (m) => m.filter((x) => x[3] === 0x4C && x[6] >= 0x40);
+const vAddrs = (m) => hex(vx(m).filter((x) => x[6] !== 0x40).map((x) => x[6]).sort((a, b) => a - b));
+const vAt = (m, a) => { const x = vx(m).filter((y) => y[6] === a).pop(); return x && (x.length === 10 ? x[7] * 128 + x[8] : x[7]); };
+const vSends = (role, n, check1, what) => { turn(role, n); render(200); const r = sysex(); check(what, r.length && check1(r), r.map(hex).join(" | ")); };
+const vType = (n) => { goto(B.FX, "CS2X VARI 1"); turn(EN.K1, n); render(400); return sysex(); };
+
+seen = goto(B.FX, "CS2X VARI 1");
+check("FX steps to CS2X VARI 1, right after CS2X CHORUS 5", seen[seen.length - 2] === "CS2X CHORUS 5", seen.join(" > "));
+goto(B.FX, "CS2X VARI 3");
+choSilent(EN.K1, 1, "  TYPE \"--\": VARI 3 K1 (\"--\") sends nothing");
+m = vType(15);                                          // -- > .. > DLY LR
+check("DELAY L,R: XG Variation Type F0 43 10 4C 02 01 40 06 00 F7", vx(m).some((x) => hex(x) === "F0 43 10 4C 02 01 40 06 00 F7"));
+check("  CS2x Performance Variation Type 60 00 44 06 00", m.some((x) => hex(x) === "F0 43 10 4B 60 00 44 06 00 F7"));
+check("  routing: RETURN PAN TO REV TO CHO CONNECT (56..5A), not PART on SYSTEM", hex(vx(m).map((x) => x[6]).filter((a) => a >= 0x56 && a <= 0x5B).sort((a, b) => a - b)) === "56 57 58 59 5A");
+check("  CONNECT SYSTEM (1), RETURN 64", vAt(m, 0x5A) === 1 && vAt(m, 0x56) === 64);
+check("  Parameters 1..6, 10 (2 bytes: 42..4C, 54), 13..16 (72..75)", vAddrs(m) === "42 44 46 48 4A 4C 54 56 57 58 59 5A 72 73 74 75", vAddrs(m));
+const lch = vx(m).find((x) => x[6] === 0x42);
+check("  L DLY 250.0 ms: 02 01 42 13 44 (2500, 14 bits)", lch && hex(lch) === "F0 43 10 4C 02 01 42 13 44 F7", lch && hex(lch));
+check("  FEEDBACK +20 (84), DRY/WET 127", vAt(m, 0x4A) === 84 && vAt(m, 0x54) === 127);
+check("  Performance Vari. Param 1..5, 10 too (60 00 46..4E, 50)",
+      hex(m.filter((x) => x[3] === 0x4B && x[6] >= 0x46).map((x) => x[6]).sort((a, b) => a - b)) === "46 48 4A 4C 4E 50");
+goto(B.FX, "CS2X VARI 3");
+turn(EN.K1, 1); render(200);
+m = sysex();
+check("VARI 3 K1 L DLY + 1 (slow): 1 ms, 02 01 42 = 2510", vAt(m, 0x42) === 2510, m.map(hex).join(" | "));
+for (let i = 0; i < 20; i++) { ex.web_enc(EN.K1, 1); render(5); }       // a fast turn: 20 detents in 100 ms
+render(200);
+m = sysex();
+check("  a fast turn of 20 detents: well past 20 ms (accelerated)", vAt(m, 0x42) > 2510 + 2000, `${vAt(m, 0x42)}`);
+turn(EN.K1, -30);                                       // back down, slowly
+render(200); sysex();
+goto(B.FX, "CS2X VARI 4");
+choSilent(EN.K4, 2, "VARI 4 K4 (Parameter 8, \"--\" on DELAY L,R): nothing sent");
+goto(B.FX, "CS2X VARI 2");
+vSends(EN.K1, -4, (r) => vAt(r, 0x57) === 60, "VARI 2 K1 PAN - 4: 02 01 57 = 60 (L4)");
+goto(B.FX, "CS2X VARI 1");
+choSilent(EN.K3, -1, "VARI 1 K3 PART on SYSTEM (\"--\"): nothing sent");
+vSends(EN.K2, -1, (r) => vAt(r, 0x5A) === 0 && vAt(r, 0x5B) === 127, "VARI 1 K2 CONNECT INSERT: 5A = 0, then PART OFF (5B = 127)");
+vSends(EN.K3, -1, (r) => vAt(r, 0x5B) === 15, "  K3 PART - 1 (16): 02 01 5B = 15");
+
+m = vType(30);                                          // DLY LR > .. > DISTORT
+check("DISTORTION: type 49 00", vx(m).some((x) => x[6] === 0x40 && x[7] === 0x49 && x[8] === 0));
+check("  Parameters 1..5, 7..10 (2 bytes), 11 (70)", vAddrs(m).replace(/ 5[6-9A-B]/g, "") === "42 44 46 48 4A 4E 50 52 54 70", vAddrs(m));
+check("  its defaults: DRIVE 64, LPF 52 (8.0 kHz), OUT LVL 100, EDGE 64", vAt(m, 0x42) === 64 && vAt(m, 0x48) === 52 &&
+      vAt(m, 0x4A) === 100 && vAt(m, 0x70) === 64, `${vAt(m, 0x42)} ${vAt(m, 0x48)} ${vAt(m, 0x4A)} ${vAt(m, 0x70)}`);
+check("  CONNECT INSERT and PART 16 kept", vAt(m, 0x5A) === 0 && vAt(m, 0x5B) === 15);
+goto(B.FX, "CS2X VARI 5");
+vSends(EN.K3, 2, (r) => vAt(r, 0x70) === 66, "VARI 5 K3 EDGE + 2 (Parameter 11): 02 01 70 = 66");
+choSilent(EN.K4, 1, "VARI 5 K4 (Parameter 12, \"--\" on DISTORTION): nothing sent");
+vSends(EN.K2, -3, (r) => vAt(r, 0x54) === 124 && r.some((x) => hex(x) === "F0 43 10 4B 60 00 50 00 7C F7"),
+       "VARI 5 K2 DRY/WET - 3 (Parameter 10): 02 01 54 = 124, Performance 60 00 50 too");
+m = vType(19);                                          // DISTORT > .. > THRU
+check("THRU: the type 40 00, no Parameter", vx(m).some((x) => x[6] === 0x40 && x[7] === 0x40) && !/4[2-9A-F]|5[0-5]|7[0-5]/.test(vAddrs(m)), vAddrs(m));
 
 console.log(fails ? `cs2x: ${fails} FAILED` : "cs2x: all ok");
 process.exit(fails ? 1 : 0);

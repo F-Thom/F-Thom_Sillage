@@ -1960,6 +1960,11 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (CS2X_PAGE(pg) && cs2x_dead(pg->id[slot & 3u]))   /* (CS2X) a "--" card: the effect type lacks it */
         return;
 #endif
+#if SILLAGE_CS2X
+    if (d->fmt == F_XG_D14)                            /* (CS2X) a Variation delay: 1 ms a detent, its own accel */
+        v = clamp(*vp + cs2x_d14_turn(EN_K1 + slot, steps, *vp), d->min, d->max);
+    else
+#endif
     v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
     if ((vp == &TSEL->p[P_DKSRC] || vp == &TSEL->p[P_FOLLOW]) && v == (int32_t)(song.sel % NTRK) + 1)
         v = v == d->max ? *vp : v + (steps > 0 ? 1 : -1);   /* (Skiff) DUCK BY, (2.1) FOLLOW: never the track itself */

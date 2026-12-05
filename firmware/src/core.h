@@ -89,7 +89,10 @@ enum {
      * the D/W and E/R balances (64 equal), HIGH DAMP 0.1..1.0, a signed value -63..+63 (64 = 0; the descriptor's unit
      * after it: DETUNE's cents), the same in dB (EQ gains) and in 3-degree steps (PH DIFF), #1 LFO Hz, #2 ms */
     , F_XG_RT, F_XG_MS, F_XG_HZ, F_XG_M, F_XG_BAL, F_XG_DAMP, F_XG_FB,
-    F_XG_ER, F_XG_DB, F_XG_DEG, F_XG_LFO, F_XG_DOFS
+    F_XG_ER, F_XG_DB, F_XG_DEG, F_XG_LFO, F_XG_DOFS,
+    /* .. the Variation's: a 14-bit delay in tenths of a ms, #6 room size, #7 ms, #8 / #9 ms, #10 ratio, tenths (1.0
+     * .. 12.0), the L/H balance, a pan L63 .. C .. R63, a threshold (dB = data - 127), a 0..180 degree angle (3 a step) */
+    F_XG_D14, F_XG_RSZ, F_XG_T7, F_XG_ATK, F_XG_REL, F_XG_RAT, F_XG_X10, F_XG_LH, F_XG_PAN, F_XG_THR, F_XG_ANG
 #endif
 };
 
@@ -198,6 +201,13 @@ enum {                          /* global parameters */
     G_CSC_EQLF, G_CSC_EQLG, G_CSC_EQHF, G_CSC_EQHG,
     G_CSC_PHOFS, G_CSC_STAGE, G_CSC_DIFF,
     G_CSC_DETUNE, G_CSC_LDLY, G_CSC_RDLY,
+    /* (CS2X) FX > CS2X VARI 1..6: the CS2x's Variation (cs2x.c). TYPE (0 "--"), its routing (CONNECT, PART, RETURN,
+     * PAN, the sends to the Reverb and the Chorus), then Variation Parameters 1..16 as their data (up to 14 bits: the
+     * delays); what each one is, its range and its unit, depend on the type (cs2x_xg.h CSV_FAM, params.c csv_desc).
+     * A type turned loads its defaults. G_CSR_TYPE .. G_CSV_P16 in one run (cs2x_xg.h CS2X_PAGE) */
+    G_CSV_TYPE, G_CSV_CONN, G_CSV_PART, G_CSV_RET, G_CSV_PAN, G_CSV_SREV, G_CSV_SCHO,
+    G_CSV_P1, G_CSV_P2, G_CSV_P3, G_CSV_P4, G_CSV_P5, G_CSV_P6, G_CSV_P7, G_CSV_P8,
+    G_CSV_P9, G_CSV_P10, G_CSV_P11, G_CSV_P12, G_CSV_P13, G_CSV_P14, G_CSV_P15, G_CSV_P16,
 #endif
     G_COUNT
 };

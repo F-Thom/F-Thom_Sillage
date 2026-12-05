@@ -398,10 +398,27 @@ const CSR_TYPE = { "0,0": "NO EFFECT", "1,0": "HALL 1", "1,1": "HALL 2", "2,0": 
 const CSC_TYPE = { "0,0": "NO EFFECT", "65,0": "CHORUS 1", "65,1": "CHORUS 2", "65,2": "CHORUS 3", "65,8": "CHORUS 4",
                    "66,0": "CELESTE 1", "66,1": "CELESTE 2", "66,2": "CELESTE 3", "66,8": "CELESTE 4", "67,0": "FLANGER 1",
                    "67,1": "FLANGER 2", "67,8": "FLANGER 3", "68,0": "SYMPHONIC", "87,0": "ENSEMBLE DETUNE", "72,0": "PHASER 1" };
+const VARI_TYPE = Object.assign({}, CSR_TYPE, CSC_TYPE, {
+  "5,0": "DELAY L,C,R", "6,0": "DELAY L,R", "7,0": "ECHO", "8,0": "CROSS DELAY", "9,0": "ER 1", "9,1": "ER 2",
+  "10,0": "GATE REVERB", "11,0": "REVERSE GATE", "20,0": "KARAOKE 1", "20,1": "KARAOKE 2", "20,2": "KARAOKE 3",
+  "88,0": "AMBIENCE", "69,0": "ROTARY SPEAKER", "86,0": "2WAY ROTARY", "70,0": "TREMOLO", "71,0": "AUTO PAN",
+  "72,8": "PHASER 2", "73,0": "DISTORTION", "73,1": "COMP+DIST", "74,0": "OVERDRIVE", "75,0": "AMP SIMULATOR",
+  "76,0": "3BAND EQ", "77,0": "2BAND EQ", "78,0": "AUTO WAH", "78,1": "AUTO WAH+DIST", "78,2": "AUTO WAH+ODRV",
+  "82,0": "TOUCH WAH 1", "82,1": "TOUCH WAH 2", "82,2": "TOUCH WAH+DIST", "82,8": "TOUCH WAH+ODRV", "80,0": "PITCH CHANGE 1",
+  "80,1": "PITCH CHANGE 2", "81,0": "HARMONIC ENHANCER", "83,0": "COMPRESSOR", "84,0": "NOISE GATE", "85,0": "VOICE CANCEL",
+  "64,0": "THRU" });
 const hex = (a) => Array.from(a, (b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
 function moDescribe(m) {
   if (m[0] !== 0xF0) return "";
   if (m[1] === 0x43 && m[3] === 0x4C && m[4] === 0x02 && m[5] === 0x01) {
+    if (m[6] >= 0x40) {                                 // the Variation: type, Param 1..10 (2 bytes), routing, 11..16
+      const a = m[6], vt = VARI_TYPE[m[7] + "," + m[8]];
+      if (a === 0x40) return `XG Variation Type = ${vt || "?"}`;
+      if (a >= 0x42 && a <= 0x55) return `XG Variation Param ${(a - 0x42) / 2 + 1} = ${m[7] * 128 + m[8]}`;
+      if (a >= 0x56 && a <= 0x5B) return `XG Variation ${["Return", "Pan", "Send to Reverb", "Send to Chorus", "Connection", "Part"][a - 0x56]} = ${m[7]}`;
+      if (a >= 0x70 && a <= 0x75) return `XG Variation Param ${a - 0x70 + 11} = ${m[7]}`;
+      return "XG Variation ?";
+    }
     const blk = m[6] >= 0x20 && m[6] < 0x40 ? "Chorus" : m[6] < 0x20 ? "Reverb" : "", a = m[6] & 0x1F;
     if (!blk) return "XG Effect ?";
     if (a === 0x00) return `XG ${blk} Type = ${(blk === "Chorus" ? CSC_TYPE : CSR_TYPE)[m[7] + "," + m[8]] || "?"}`;
@@ -413,6 +430,10 @@ function moDescribe(m) {
     return `CS2x Perf Reverb Type = ${CSR_TYPE[m[7] + "," + m[8]] || "?"}`;
   if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x42)
     return `CS2x Perf Chorus Type = ${CSC_TYPE[m[7] + "," + m[8]] || "?"}`;
+  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x44)
+    return `CS2x Perf Variation Type = ${VARI_TYPE[m[7] + "," + m[8]] || "?"}`;
+  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] >= 0x46 && m[6] <= 0x51)
+    return `CS2x Perf Variation Param ${m[6] === 0x50 ? 10 : (m[6] - 0x46) / 2 + 1} = ${m[7] * 128 + m[8]}`;
   return "SysEx";
 }
 function moLine(t) {

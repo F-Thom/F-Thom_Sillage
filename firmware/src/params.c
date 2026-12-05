@@ -101,7 +101,6 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
 #include "track_eq_table.h"
 #if SILLAGE_CS2X
 #include "cs2x_xg.h"                /* (CS2X) the CS2x's effect types and value tables */
-static const char *const N_CSMONO[] = {"MONO", "STEREO", 0};   /* (CS2X) CHORUS's INPUT, PHASER's DIFFUSE */
 #endif
 
 static const param_desc_t TP[P_COUNT] = {
@@ -303,6 +302,22 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CSC_DETUNE] = {"DETUNE", 0, 14, 114, 74, F_XG_FB, U_CT},   /* ENSEMBLE DETUNE: -50 .. +50 cents; +10 */
     [G_CSC_LDLY] = PD("L DELAY", F_XG_DOFS, 0, 127, 30),  /* ENSEMBLE DETUNE: Lch Init Delay, table #2; 3.0 ms */
     [G_CSC_RDLY] = PD("R DELAY", F_XG_DOFS, 0, 127, 50),  /* .. Rch: 5.0 ms */
+    /* (CS2X) FX > CS2X VARI 1..6: TYPE and the routing (MIDI Data Table <1-2>, 02 01 56..5B; SYSTEM: each part's
+     * Variation send feeds it, as the Reverb), then Parameters 1..16. Their real descriptor follows the type
+     * (csv_desc_of, page_desc); these only bound what a project holds: any 14-bit data */
+    [G_CSV_TYPE] = PE("TYPE", N_CSVTYPE, 0),
+    [G_CSV_CONN] = PE("CONNECT", N_CSVCONN, 1),
+    [G_CSV_PART] = PE("PART", N_CSVPART, CSV_PART_OFF),  /* (INSERT's part) */
+    [G_CSV_RET] = PD("RETURN", F_INT, 0, 127, 64),       /* -inf .. 0 dB (96) .. +6 dB */
+    [G_CSV_PAN] = PD("PAN", F_XG_PAN, 1, 127, 64),
+    [G_CSV_SREV] = PD("TO REV", F_INT, 0, 127, 0),       /* Send Vari. To Rev. */
+    [G_CSV_SCHO] = PD("TO CHO", F_INT, 0, 127, 0),       /* Send Vari. To Cho. */
+#define CSV_PD(n) PD("PARAM " #n, F_INT, 0, 16383, 0)
+    [G_CSV_P1] = CSV_PD(1), [G_CSV_P2] = CSV_PD(2), [G_CSV_P3] = CSV_PD(3), [G_CSV_P4] = CSV_PD(4),
+    [G_CSV_P5] = CSV_PD(5), [G_CSV_P6] = CSV_PD(6), [G_CSV_P7] = CSV_PD(7), [G_CSV_P8] = CSV_PD(8),
+    [G_CSV_P9] = CSV_PD(9), [G_CSV_P10] = CSV_PD(10), [G_CSV_P11] = CSV_PD(11), [G_CSV_P12] = CSV_PD(12),
+    [G_CSV_P13] = CSV_PD(13), [G_CSV_P14] = CSV_PD(14), [G_CSV_P15] = CSV_PD(15), [G_CSV_P16] = CSV_PD(16),
+#undef CSV_PD
 #endif
     /* (Skiff phase 9) GLO > CHORUS's MODE and FEEDBACK, in the ids of the old GM drum part's level and reverb send
      * (inert since 1.0: core.h), so G_COUNT, which the project format and the editor protocol depend on, stays */
@@ -577,9 +592,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_tenths(val, XG_T11[clamp(v, 0, 104)]);
         *unit = "m";
         break;
-    case F_XG_BAL:                                  /* (CS2X) 1..127: D63 .. D=W .. W63 (E63 .. E=R .. R63) */
-    case F_XG_ER: {
-        const char *ab = d->fmt == F_XG_ER ? "ER" : "DW";
+    case F_XG_BAL:                                  /* (CS2X) 1..127: D63 .. D=W .. W63 (E63 .. E=R .. R63, */
+    case F_XG_ER:                                   /* L63 .. L=H .. H63) */
+    case F_XG_LH: {
+        const char *ab = d->fmt == F_XG_ER ? "ER" : d->fmt == F_XG_LH ? "LH" : "DW";
         if (v == 64) {
             val[0] = ab[0];
             val[1] = '=';
@@ -622,6 +638,50 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     case F_XG_DOFS:                                 /* (CS2X) table #2: 0.0 .. 50.0 ms */
         fmt_tenths(val, XG_T2[clamp(v, 0, 127)]);
         *unit = "ms";
+        break;
+    case F_XG_D14:                                  /* (CS2X) tenths of a ms, 0.1 .. 1486.0 (whole ms from 1000) */
+        if (v < 10000)
+            fmt_tenths(val, v);
+        else
+            fmt_int(val, v / 10);
+        *unit = "ms";
+        break;
+    case F_XG_RSZ:                                  /* (CS2X) table #6: 0.1 .. 20.0 */
+        fmt_tenths(val, XG_T6[clamp(v, 0, 127)]);
+        break;
+    case F_XG_T7:                                   /* (CS2X) table #7: 0.1 .. 400.0 ms */
+        fmt_tenths(val, XG_T7[clamp(v, 0, 127)]);
+        *unit = "ms";
+        break;
+    case F_XG_ATK:                                  /* (CS2X) table #8: 1 .. 40 ms */
+        fmt_int(val, XG_T8[clamp(v, 0, 19)]);
+        *unit = "ms";
+        break;
+    case F_XG_REL:                                  /* (CS2X) table #9: 10 .. 680 ms */
+        fmt_int(val, XG_T9[clamp(v, 0, 15)]);
+        *unit = "ms";
+        break;
+    case F_XG_RAT:                                  /* (CS2X) table #10: 1.0 .. 20.0 */
+        fmt_tenths(val, XG_T10[clamp(v, 0, 7)]);
+        break;
+    case F_XG_X10:                                  /* (CS2X) tenths: 1.0 .. 12.0 */
+        fmt_tenths(val, v);
+        break;
+    case F_XG_PAN:                                  /* (CS2X) 1..127: L63 .. C .. R63 */
+        if (v == 64)
+            str_cpy(val, "C", 6);
+        else {
+            val[0] = v < 64 ? 'L' : 'R';
+            fmt_int(val + 1, v < 64 ? 64 - v : v - 64);
+        }
+        break;
+    case F_XG_THR:                                  /* (CS2X) dB = data - 127 */
+        fmt_int(val, v - 127);
+        *unit = "dB";
+        break;
+    case F_XG_ANG:                                  /* (CS2X) 0..60: 0 .. 180 degrees */
+        fmt_int(val, v * 3);
+        *unit = "deg";
         break;
 #endif
     case F_SEMI:
@@ -820,6 +880,14 @@ static const page_t PAGES[] = {
     {"CS2X CHORUS 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_EQLF, G_CSC_EQLG, G_CSC_EQHF, G_CSC_EQHG}},
     {"CS2X CHORUS 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_PHOFS, G_CSC_STAGE, G_CSC_DIFF, 0xFF}},
     {"CS2X CHORUS 5", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_DETUNE, G_CSC_LDLY, G_CSC_RDLY, 0xFF}},
+    /* (CS2X) the CS2x's Variation, after them: 1, 2 its TYPE and routing, 3..6 its Parameters 1..16, each card the
+     * type's own (page_desc: csv_desc_of), grey "--" where the type has none */
+    {"CS2X VARI 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_TYPE, G_CSV_CONN, G_CSV_PART, G_CSV_RET}},
+    {"CS2X VARI 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_PAN, G_CSV_SREV, G_CSV_SCHO, 0xFF}},
+    {"CS2X VARI 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P1, G_CSV_P2, G_CSV_P3, G_CSV_P4}},
+    {"CS2X VARI 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P5, G_CSV_P6, G_CSV_P7, G_CSV_P8}},
+    {"CS2X VARI 5", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P9, G_CSV_P10, G_CSV_P11, G_CSV_P12}},
+    {"CS2X VARI 6", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P13, G_CSV_P14, G_CSV_P15, G_CSV_P16}},
 #endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
@@ -868,6 +936,12 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
+#if SILLAGE_CS2X
+    if (pg->scope == SC_GLOBAL && id >= G_CSV_P1 && id <= G_CSV_P16) {   /* (CS2X) VARI 3..6: the type's Parameter */
+        *valp = &song.g[id];
+        return csv_desc_of(song.g[G_CSV_TYPE], id - G_CSV_P1 + 1u);
+    }
+#endif
     if (pg->scope == SC_GLOBAL) {
         *valp = &song.g[id];
         return &GP[id];
