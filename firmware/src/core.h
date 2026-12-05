@@ -86,8 +86,10 @@ enum {
     F_EQ_DB, F_EQ_HZ, F_WTRATE
 #if SILLAGE_CS2X
     /* (CS2X) the CS2x Data List's value tables, on the raw XG byte (cs2x_xg.h): #4 seconds, #5 ms, #3 Hz, #11 metres,
-     * a balance (unit 0 D/W, 1 E/R; 64 equal), HIGH DAMP 0.1..1.0, FEEDBACK -63..+63 (64 = 0) */
-    , F_XG_RT, F_XG_MS, F_XG_HZ, F_XG_M, F_XG_BAL, F_XG_DAMP, F_XG_FB
+     * the D/W and E/R balances (64 equal), HIGH DAMP 0.1..1.0, a signed value -63..+63 (64 = 0; the descriptor's unit
+     * after it: DETUNE's cents), the same in dB (EQ gains) and in 3-degree steps (PH DIFF), #1 LFO Hz, #2 ms */
+    , F_XG_RT, F_XG_MS, F_XG_HZ, F_XG_M, F_XG_BAL, F_XG_DAMP, F_XG_FB,
+    F_XG_ER, F_XG_DB, F_XG_DEG, F_XG_LFO, F_XG_DOFS
 #endif
 };
 
@@ -187,6 +189,15 @@ enum {                          /* global parameters */
     G_CSR_TYPE,
     G_CSR_P1, G_CSR_P2, G_CSR_P3, G_CSR_P4, G_CSR_P5, G_CSR_P6, G_CSR_P7, G_CSR_P8,
     G_CSR_P9, G_CSR_P10, G_CSR_P11, G_CSR_P12, G_CSR_P13, G_CSR_P14, G_CSR_P15,
+    /* (CS2X) FX > CS2X CHORUS 1..5: the CS2x's system Chorus (cs2x.c). TYPE (0 "--"), then one per card, the raw XG
+     * byte; the Chorus Parameter each one is depends on the type's family (cs2x_xg.h CSC_PARAM). G_CSR_TYPE ..
+     * G_CSC_RDLY in one run (cs2x_xg.h CS2X_PAGE) */
+    G_CSC_TYPE,
+    G_CSC_LFOF, G_CSC_DEPTH, G_CSC_WET,
+    G_CSC_FB, G_CSC_DOFS, G_CSC_INPUT, G_CSC_PHDIF,
+    G_CSC_EQLF, G_CSC_EQLG, G_CSC_EQHF, G_CSC_EQHG,
+    G_CSC_PHOFS, G_CSC_STAGE, G_CSC_DIFF,
+    G_CSC_DETUNE, G_CSC_LDLY, G_CSC_RDLY,
 #endif
     G_COUNT
 };

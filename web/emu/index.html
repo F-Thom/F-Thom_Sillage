@@ -395,17 +395,24 @@ const CSR_PARAM = ["", "TIME", "DIFFUSION", "INIT DELAY", "HPF", "LPF", "WIDTH",
 const CSR_TYPE = { "0,0": "NO EFFECT", "1,0": "HALL 1", "1,1": "HALL 2", "2,0": "ROOM 1", "2,1": "ROOM 2", "2,2": "ROOM 3",
                    "3,0": "STAGE 1", "3,1": "STAGE 2", "4,0": "PLATE", "16,0": "WHITE ROOM", "17,0": "TUNNEL",
                    "18,0": "CANYON", "19,0": "BASEMENT" };
+const CSC_TYPE = { "0,0": "NO EFFECT", "65,0": "CHORUS 1", "65,1": "CHORUS 2", "65,2": "CHORUS 3", "65,8": "CHORUS 4",
+                   "66,0": "CELESTE 1", "66,1": "CELESTE 2", "66,2": "CELESTE 3", "66,8": "CELESTE 4", "67,0": "FLANGER 1",
+                   "67,1": "FLANGER 2", "67,8": "FLANGER 3", "68,0": "SYMPHONIC", "87,0": "ENSEMBLE DETUNE", "72,0": "PHASER 1" };
 const hex = (a) => Array.from(a, (b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
 function moDescribe(m) {
   if (m[0] !== 0xF0) return "";
   if (m[1] === 0x43 && m[3] === 0x4C && m[4] === 0x02 && m[5] === 0x01) {
-    const a = m[6];
-    if (a === 0x00) return `XG Reverb Type = ${CSR_TYPE[m[7] + "," + m[8]] || "?"}`;
+    const blk = m[6] >= 0x20 && m[6] < 0x40 ? "Chorus" : m[6] < 0x20 ? "Reverb" : "", a = m[6] & 0x1F;
+    if (!blk) return "XG Effect ?";
+    if (a === 0x00) return `XG ${blk} Type = ${(blk === "Chorus" ? CSC_TYPE : CSR_TYPE)[m[7] + "," + m[8]] || "?"}`;
     const k = a <= 0x0B ? a - 1 : a >= 0x10 && a <= 0x15 ? a - 5 : 0;
-    return k ? `XG Reverb Param ${k} (${CSR_PARAM[k] || "?"}) = ${m[7]}` : "XG Reverb ?";
+    const name = blk === "Reverb" ? ` (${CSR_PARAM[k] || "?"})` : "";   // (a Chorus parameter's name depends on its type)
+    return k ? `XG ${blk} Param ${k}${name} = ${m[7]}` : `XG ${blk} ?`;
   }
   if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x40)
     return `CS2x Perf Reverb Type = ${CSR_TYPE[m[7] + "," + m[8]] || "?"}`;
+  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x42)
+    return `CS2x Perf Chorus Type = ${CSC_TYPE[m[7] + "," + m[8]] || "?"}`;
   return "SysEx";
 }
 function moLine(t) {

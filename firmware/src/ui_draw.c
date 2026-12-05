@@ -555,7 +555,7 @@ static int card_dead(const page_t *pg, uint32_t c)
     const track_t *t = TSEL;
     uint32_t id = pg->id[c & 3u];
 #if SILLAGE_CS2X
-    if (CSR_PAGE(pg))                                   /* (CS2X) a value the CS2x's reverb type lacks (G_* ids: not */
+    if (CS2X_PAGE(pg))                                   /* (CS2X) a value the CS2x effect type lacks (G_* ids: not */
         return cs2x_dead(id);                           /* the P_* tests below) */
 #endif
     if (ENGINES[t->eng_req % NENGINES]->oneshot && (id == P_LPHASE || id == P_LFADE || id == P_LTRIG))
@@ -1273,7 +1273,7 @@ static void draw_columns(void)
             draw_column(0,"LENGTH",val,"STEPS",VR_LIVE,-1,ICON_LENGTH);continue;
         }
 #if SILLAGE_CS2X
-        if (CSR_PAGE(cur_page()) && cs2x_dead(cur_page()->id[c])) {   /* (CS2X) the type lacks it: grey, "--" */
+        if (CS2X_PAGE(cur_page()) && cs2x_dead(cur_page()->id[c])) {   /* (CS2X) the type lacks it: grey, "--" */
             draw_column(c, d->label, "--", "", VR_DIM, -1, ICON_AUTO);
             continue;
         }

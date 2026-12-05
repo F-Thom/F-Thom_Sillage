@@ -100,7 +100,8 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
 
 #include "track_eq_table.h"
 #if SILLAGE_CS2X
-#include "cs2x_xg.h"                /* (CS2X) the CS2x's reverb types and value tables */
+#include "cs2x_xg.h"                /* (CS2X) the CS2x's effect types and value tables */
+static const char *const N_CSMONO[] = {"MONO", "STEREO", 0};   /* (CS2X) CHORUS's INPUT, PHASER's DIFFUSE */
 #endif
 
 static const param_desc_t TP[P_COUNT] = {
@@ -279,9 +280,29 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CSR_P10] = {"DRY/WET", 0, 1, 127, 127, F_XG_BAL, 0},   /* D63>W .. D=W .. D<W63 */
     [G_CSR_P11] = PD("REV DLY", F_XG_MS, 0, 63, 0),       /* Rev Delay, table #5 */
     [G_CSR_P12] = PD("DENSITY", F_INT, 0, 4, 3),
-    [G_CSR_P13] = {"ER/REV", 0, 1, 127, 64, F_XG_BAL, 1},     /* E63>R .. E=R .. E<R63 */
+    [G_CSR_P13] = PD("ER/REV", F_XG_ER, 1, 127, 64),      /* E63>R .. E=R .. E<R63 */
     [G_CSR_P14] = PD("HI DAMP", F_XG_DAMP, 1, 10, 10),    /* High Damp 0.1 .. 1.0 */
     [G_CSR_P15] = PD("FEEDBACK", F_XG_FB, 1, 127, 64),    /* Feedback Level -63 .. +63 */
+    /* (CS2X) FX > CS2X CHORUS 1..5: ranges as the Effect Parameter List (pp. 21, 22); the defaults Sillage's (a slow,
+     * all-wet stereo chorus, flat EQ) */
+    [G_CSC_TYPE] = PE("TYPE", N_CSCTYPE, 0),
+    [G_CSC_LFOF] = PD("LFO FREQ", F_XG_LFO, 0, 127, 12),  /* table #1: 0.51 Hz */
+    [G_CSC_DEPTH] = PD("DEPTH", F_INT, 0, 127, 64),
+    [G_CSC_WET] = {"DRY/WET", 0, 1, 127, 127, F_XG_BAL, 0},
+    [G_CSC_FB] = PD("FEEDBACK", F_XG_FB, 1, 127, 72),     /* +8 */
+    [G_CSC_DOFS] = PD("DLY OFS", F_XG_DOFS, 0, 127, 50),  /* table #2: 5.0 ms */
+    [G_CSC_INPUT] = PE("INPUT", N_CSMONO, 1),             /* CHORUS, CELESTE: Input Mode */
+    [G_CSC_PHDIF] = PD("PH DIFF", F_XG_DEG, 4, 124, 64),  /* FLANGER: LFO Phase Difference -180 .. +180 deg */
+    [G_CSC_EQLF] = PD("EQ LO F", F_XG_HZ, 4, 40, 8),      /* table #3: 32 Hz .. 2.0 kHz; 50 Hz */
+    [G_CSC_EQLG] = PD("EQ LO G", F_XG_DB, 52, 76, 64),    /* -12 .. +12 dB */
+    [G_CSC_EQHF] = PD("EQ HI F", F_XG_HZ, 28, 58, 54),    /* table #3: 500 Hz .. 16.0 kHz; 10 kHz */
+    [G_CSC_EQHG] = PD("EQ HI G", F_XG_DB, 52, 76, 64),
+    [G_CSC_PHOFS] = PD("PH OFS", F_INT, 0, 127, 64),      /* PHASER: Phase Shift Offset */
+    [G_CSC_STAGE] = PD("STAGE", F_INT, 4, 6, 6),          /* PHASER (chorus block): 4 .. 6 */
+    [G_CSC_DIFF] = PE("DIFFUSE", N_CSMONO, 1),            /* PHASER: Diffusion */
+    [G_CSC_DETUNE] = {"DETUNE", 0, 14, 114, 74, F_XG_FB, U_CT},   /* ENSEMBLE DETUNE: -50 .. +50 cents; +10 */
+    [G_CSC_LDLY] = PD("L DELAY", F_XG_DOFS, 0, 127, 30),  /* ENSEMBLE DETUNE: Lch Init Delay, table #2; 3.0 ms */
+    [G_CSC_RDLY] = PD("R DELAY", F_XG_DOFS, 0, 127, 50),  /* .. Rch: 5.0 ms */
 #endif
     /* (Skiff phase 9) GLO > CHORUS's MODE and FEEDBACK, in the ids of the old GM drum part's level and reverb send
      * (inert since 1.0: core.h), so G_COUNT, which the project format and the editor protocol depend on, stays */
@@ -556,8 +577,9 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_tenths(val, XG_T11[clamp(v, 0, 104)]);
         *unit = "m";
         break;
-    case F_XG_BAL: {                                /* (CS2X) 1..127: D63 .. D=W .. W63 (E63 .. E=R .. R63) */
-        const char *ab = d->unit ? "ER" : "DW";
+    case F_XG_BAL:                                  /* (CS2X) 1..127: D63 .. D=W .. W63 (E63 .. E=R .. R63) */
+    case F_XG_ER: {
+        const char *ab = d->fmt == F_XG_ER ? "ER" : "DW";
         if (v == 64) {
             val[0] = ab[0];
             val[1] = '=';
@@ -572,12 +594,34 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
     case F_XG_DAMP:                                 /* (CS2X) 1..10: 0.1 .. 1.0 */
         fmt_tenths(val, v);
         break;
-    case F_XG_FB:                                   /* (CS2X) 1..127: -63 .. +63 */
-        if (v > 64) {
+    case F_XG_FB:                                   /* (CS2X) 1..127: -63 .. +63 (the descriptor's unit: DETUNE's ct) */
+    case F_XG_DB:                                   /* .. -12 .. +12 dB */
+    case F_XG_DEG: {                                /* .. 4..124: -180 .. +180 degrees, 3 a step */
+        int32_t s = d->fmt == F_XG_DEG ? (v - 64) * 3 : v - 64;
+        if (s > 0) {
             val[0] = '+';
-            fmt_int(val + 1, v - 64);
+            fmt_int(val + 1, s);
         } else
-            fmt_int(val, v - 64);
+            fmt_int(val, s);
+        *unit = d->fmt == F_XG_DB ? "dB" : d->fmt == F_XG_DEG ? "deg" : d->unit ? PD_UNIT_OF(d) : "";
+        break;
+    }
+    case F_XG_LFO: {                                /* (CS2X) table #1: 0.00 .. 39.7 Hz */
+        int32_t h = XG_T1[clamp(v, 0, 127)];
+        if (h < 1000) {
+            val[0] = (char)('0' + h / 100);
+            val[1] = '.';
+            val[2] = (char)('0' + h / 10 % 10);
+            val[3] = (char)('0' + h % 10);
+            val[4] = 0;
+        } else
+            fmt_fix(val, h / 10, 1);
+        *unit = "Hz";
+        break;
+    }
+    case F_XG_DOFS:                                 /* (CS2X) table #2: 0.0 .. 50.0 ms */
+        fmt_tenths(val, XG_T2[clamp(v, 0, 127)]);
+        *unit = "ms";
         break;
 #endif
     case F_SEMI:
@@ -768,6 +812,14 @@ static const page_t PAGES[] = {
     {"CS2X REVERB 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P3, G_CSR_P11, G_CSR_P4, G_CSR_P5}},
     {"CS2X REVERB 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P12, G_CSR_P13, G_CSR_P14, G_CSR_P15}},
     {"CS2X REVERB 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P6, G_CSR_P7, G_CSR_P8, G_CSR_P9}},
+    /* (CS2X) the CS2x's system Chorus, after them: a card for each setting, at the same place whatever the type; grey
+     * "--" where the type's family lacks it (cs2x_xg.h CSC_PARAM). 1 the main ones, 2 the modulation's, 3 the EQ,
+     * 4 PHASER's own, 5 ENSEMBLE DETUNE's own */
+    {"CS2X CHORUS 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_TYPE, G_CSC_LFOF, G_CSC_WET, G_CSC_DEPTH}},
+    {"CS2X CHORUS 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_FB, G_CSC_DOFS, G_CSC_INPUT, G_CSC_PHDIF}},
+    {"CS2X CHORUS 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_EQLF, G_CSC_EQLG, G_CSC_EQHF, G_CSC_EQHG}},
+    {"CS2X CHORUS 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_PHOFS, G_CSC_STAGE, G_CSC_DIFF, 0xFF}},
+    {"CS2X CHORUS 5", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_DETUNE, G_CSC_LDLY, G_CSC_RDLY, 0xFF}},
 #endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))

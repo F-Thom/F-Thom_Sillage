@@ -3,6 +3,7 @@
 // shows no CS2X page and sends nothing; ON, the pages come after REVERB GLOBAL, TYPE "--" sends nothing, a type sends
 // the XG Reverb Type (02 01 00), the CS2x's Performance one (4B 60 00 40) and its parameters, a knob its parameter;
 // page 4's WIDTH .. WALL are "--" (no turn, nothing sent) outside WHITE ROOM .. BASEMENT; CS2X turned ON sends it all.
+// FX > CS2X CHORUS 1..5 after them: each card the Chorus Parameter its type's family has it as, "--" where it lacks it.
 // The bytes as the CS2x Data List's MIDI Data Table <1-2>.
 //   node web/emu/cs2x_test.mjs [build/emu/felucca.wasm]
 import fs from "fs";
@@ -169,6 +170,88 @@ const p3 = m.filter((x) => x[3] === 0x4C && x[6] !== 0x00).map((x) => x[6]);
 check("CS2X ON again: the type and all 15 parameters sent", m.some((x) => x[3] === 0x4C && x[6] === 0 && x[7] === 0x10) &&
       hex(p3) === "02 03 04 05 06 07 08 09 0A 0B 10 11 12 13 14", hex(p3));
 check(`messages counted by the firmware: ${ex.web_cs2x_sent()}`, ex.web_cs2x_sent() > 40);
+
+
+// ------------------------------------------------------------------ CS2X CHORUS 1..5
+const cho = (m) => m.filter((x) => x[3] === 0x4C && x[6] >= 0x20 && x[6] < 0x40);
+const choParams = (m) => cho(m).filter((x) => x[6] !== 0x20);
+const addrs = (m) => hex(choParams(m).map((x) => x[6]).sort((a, b) => a - b));
+const valAt = (m, a) => choParams(m).filter((x) => x[6] === a).pop()?.[7];
+const choSends = (role, n, addr, val, what) => {
+  turn(role, n);
+  render(200);
+  const r = sysex();
+  check(what, r.length && hex(r[r.length - 1]) === hex([0xF0, 0x43, 0x10, 0x4C, 0x02, 0x01, addr, val, 0xF7]), r.map(hex).join(" | "));
+};
+const choSilent = (role, n, what) => { turn(role, n); render(200); check(what, sysex().length === 0); };
+const choType = (n, name) => {                          // KNOB 1 on CS2X CHORUS 1: the type's messages
+  goto(B.FX, "CS2X CHORUS 1");
+  turn(EN.K1, n);
+  render(400);
+  return sysex();
+};
+
+seen = goto(B.FX, "CS2X CHORUS 1");
+check("FX steps to CS2X CHORUS 1, right after CS2X REVERB 4", seen[seen.length - 2] === "CS2X REVERB 4", seen.join(" > "));
+choSilent(EN.K2, 1, "  TYPE \"--\": LFO FREQ + 1 sends nothing");
+m = choType(2);                                         // -- > NO FX > CHORUS 1
+check("CHORUS 1: XG Chorus Type F0 43 10 4C 02 01 20 41 00 F7", cho(m).some((x) => hex(x) === "F0 43 10 4C 02 01 20 41 00 F7"),
+      cho(m).filter((x) => x[6] === 0x20).map(hex).join(" | "));
+check("  CS2x Performance Chorus Type F0 43 10 4B 60 00 42 41 00 F7", m.some((x) => hex(x) === "F0 43 10 4B 60 00 42 41 00 F7"));
+check("  its 10 parameters: 1..4, 6..10, 15 (02 01 22..25, 27..2B, 34)", addrs(m) === "22 23 24 25 27 28 29 2A 2B 34", addrs(m));
+check("  no Reverb message with it", m.every((x) => x[3] !== 0x4C || x[6] >= 0x20));
+check("  LFO FREQ 13 (its default 12, + 1 while \"--\")", valAt(m, 0x22) === 13);
+choSends(EN.K3, -1, 0x2B, 126, "CHORUS 1 K3 DRY/WET - 1: Parameter 10 at 02 01 2B = 126");
+choSends(EN.K4, 2, 0x23, 66, "CHORUS 1 K4 DEPTH + 2: Parameter 2 at 02 01 23 = 66");
+tap(B.FX);
+check("FX: CS2X CHORUS 2", title() === "CS2X CHORUS 2");
+choSends(EN.K1, 2, 0x24, 74, "CHORUS 2 K1 FEEDBACK + 2 (CHORUS): Parameter 3 at 02 01 24 = 74");
+choSends(EN.K2, 1, 0x25, 51, "CHORUS 2 K2 DLY OFS + 1: Parameter 4 at 02 01 25 = 51");
+choSends(EN.K3, -1, 0x34, 0, "CHORUS 2 K3 INPUT - 1 (MONO): Parameter 15 at 02 01 34 = 0");
+choSilent(EN.K4, 2, "CHORUS 2 K4 PH DIFF on a CHORUS (\"--\"): nothing sent");
+tap(B.FX);
+check("FX: CS2X CHORUS 3", title() === "CS2X CHORUS 3");
+choSends(EN.K2, 3, 0x28, 67, "CHORUS 3 K2 EQ LO G + 3: Parameter 7 at 02 01 28 = 67 (+3 dB)");
+tap(B.FX);
+check("FX: CS2X CHORUS 4", title() === "CS2X CHORUS 4");
+choSilent(EN.K2, -1, "CHORUS 4 K2 STAGE on a CHORUS (\"--\"): nothing sent");
+tap(B.FX);
+check("FX: CS2X CHORUS 5", title() === "CS2X CHORUS 5");
+choSilent(EN.K1, 3, "CHORUS 5 K1 DETUNE on a CHORUS (\"--\"): nothing sent");
+
+m = choType(13);                                        // CHORUS 1 > .. > PHASER
+check("PHASER: type 48 00", cho(m).some((x) => x[6] === 0x20 && x[7] === 0x48 && x[8] === 0), cho(m).filter((x) => x[6] === 0x20).map(hex).join(" | "));
+check("  its 10 parameters: 1..4, 6..10, 11, 12", addrs(m) === "22 23 24 25 27 28 29 2A 2B 30 31", addrs(m));
+check("  FEEDBACK (74) now Parameter 4 (02 01 25), PH OFS (64) Parameter 3", valAt(m, 0x25) === 74 && valAt(m, 0x24) === 64,
+      `25=${valAt(m, 0x25)} 24=${valAt(m, 0x24)}`);
+check("  STAGE 6 (\"--\" turn did not move it), DIFFUSE STEREO", valAt(m, 0x30) === 6 && valAt(m, 0x31) === 1);
+goto(B.FX, "CS2X CHORUS 4");
+choSends(EN.K2, -1, 0x30, 5, "CHORUS 4 K2 STAGE - 1 (PHASER): Parameter 11 at 02 01 30 = 5");
+choSends(EN.K1, 3, 0x24, 67, "CHORUS 4 K1 PH OFS + 3 (PHASER): Parameter 3 at 02 01 24 = 67");
+goto(B.FX, "CS2X CHORUS 2");
+choSends(EN.K1, 1, 0x25, 75, "CHORUS 2 K1 FEEDBACK + 1 (PHASER): Parameter 4 at 02 01 25 = 75");
+choSilent(EN.K2, 1, "CHORUS 2 K2 DLY OFS on the PHASER (\"--\"): nothing sent");
+
+m = choType(-1);                                        // PHASER > ENSEMBLE DETUNE
+check("ENSEMBLE DETUNE: type 57 00", cho(m).some((x) => x[6] === 0x20 && x[7] === 0x57));
+check("  its 4 parameters: 1, 2, 3, 10", addrs(m) === "22 23 24 2B", addrs(m));
+check("  DETUNE 74 (+10 ct), L DELAY 30, R DELAY 50", valAt(m, 0x22) === 74 && valAt(m, 0x23) === 30 && valAt(m, 0x24) === 50);
+goto(B.FX, "CS2X CHORUS 5");
+choSends(EN.K1, -4, 0x22, 70, "CHORUS 5 K1 DETUNE - 4 (ENSEMBLE): Parameter 1 at 02 01 22 = 70");
+choSends(EN.K3, 2, 0x24, 52, "CHORUS 5 K3 R DELAY + 2 (ENSEMBLE): Parameter 3 at 02 01 24 = 52");
+goto(B.FX, "CS2X CHORUS 3");
+choSilent(EN.K1, 2, "CHORUS 3 K1 EQ LO F on ENSEMBLE (\"--\"): nothing sent");
+
+m = choType(-1);                                        // ENSEMBLE > SYMPHONIC
+check("SYMPHONIC: 1, 2, 3 (DLY OFS), 6..10", addrs(m) === "22 23 24 27 28 29 2A 2B", addrs(m));
+check("  DLY OFS (51) as Parameter 3", valAt(m, 0x24) === 51, `${valAt(m, 0x24)}`);
+m = choType(-3);                                        // SYMPHONIC > FLANGER 1
+check("FLANGER 1: type 43 00; 1..4, 6..10, 14", cho(m).some((x) => x[6] === 0x20 && x[7] === 0x43 && x[8] === 0) &&
+      addrs(m) === "22 23 24 25 27 28 29 2A 2B 33", addrs(m));
+goto(B.FX, "CS2X CHORUS 2");
+choSends(EN.K4, 2, 0x33, 66, "CHORUS 2 K4 PH DIFF + 2 (FLANGER): Parameter 14 at 02 01 33 = 66 (+6 deg)");
+m = choType(-9);                                        // FLANGER 1 > NO FX
+check("NO FX: the type 00 00 only", cho(m).length === 1 && cho(m)[0][7] === 0 && cho(m)[0][8] === 0, cho(m).map(hex).join(" | "));
 
 console.log(fails ? `cs2x: ${fails} FAILED` : "cs2x: all ok");
 process.exit(fails ? 1 : 0);

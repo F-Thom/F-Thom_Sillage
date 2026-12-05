@@ -713,7 +713,7 @@ static int page_visible(uint32_t i)
     const sheet_t *sh = sheet_of(PAGES[i].graph);
     uint32_t id = PAGES[i].id[0];
 #if SILLAGE_CS2X
-    if (CSR_PAGE(&PAGES[i]))                  /* (CS2X) FX > CS2X REVERB 1..4: while GLOBAL's CS2X is ON (a standalone
+    if (CS2X_PAGE(&PAGES[i]))                  /* (CS2X) FX > CS2X REVERB, CHORUS: while GLOBAL's CS2X is ON (a standalone
                                                * project: none). (Its ids are G_*: not the P_* tests below) */
         return song.g[G_CS2X] != 0;
 #endif

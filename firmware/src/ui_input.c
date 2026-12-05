@@ -1957,7 +1957,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     if (!d || !vp || d->max == d->min)
         return;
 #if SILLAGE_CS2X
-    if (CSR_PAGE(pg) && cs2x_dead(pg->id[slot & 3u]))   /* (CS2X) a "--" card: the reverb type lacks it */
+    if (CS2X_PAGE(pg) && cs2x_dead(pg->id[slot & 3u]))   /* (CS2X) a "--" card: the effect type lacks it */
         return;
 #endif
     v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
