@@ -52,6 +52,12 @@ _Static_assert(NTRK <= 8 && NPART <= VOICES_1CORE && VOICES_2CORE <= NVOICE * NP
 #ifndef FELUCCA_SLICE
 #define FELUCCA_SLICE 1          /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */
 #endif
+#ifndef SILLAGE_CS2X
+#define SILLAGE_CS2X 1           /* (CS2X) the Yamaha CS2x / CS1x support: GLOBAL's CS2X switch, FX > CS2X REVERB 1..4 (cs2x.c)
+                                  * and all that comes later. SILLAGE_CS2X=0 builds stock Sillage: every CS2X change of the
+                                  * tree sits in an #if SILLAGE_CS2X (grep it), its globals too, so projects and the editor
+                                  * see stock's G_COUNT */
+#endif
 #ifndef FELUCCA_FM4
 #define FELUCCA_FM4 0            /* the DIGITAL engine (eng_digital.c, four-operator FM): kept in the tree, not built
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
@@ -78,6 +84,11 @@ enum {
     F_ONOFF, F_OCT, F_STEPS, F_ST16,  /* (Skiff U1) F_ST16: 0..127, 64 = 0, 3/16 semitone a step (DRUM's TUNE) */
     F_SHAPE,                          /* (2.5) the FILTR insert's SHAPE */
     F_EQ_DB, F_EQ_HZ, F_WTRATE
+#if SILLAGE_CS2X
+    /* (CS2X) the CS2x Data List's value tables, on the raw XG byte (cs2x_xg.h): #4 seconds, #5 ms, #3 Hz, #11 metres,
+     * a balance (unit 0 D/W, 1 E/R; 64 equal), HIGH DAMP 0.1..1.0, FEEDBACK -63..+63 (64 = 0) */
+    , F_XG_RT, F_XG_MS, F_XG_HZ, F_XG_M, F_XG_BAL, F_XG_DAMP, F_XG_FB
+#endif
 };
 
 /* (Skiff 2.0) 16 bytes, its fields in this order (the initializers' too): a unit is one of the few a descriptor names
@@ -166,6 +177,17 @@ enum {                          /* global parameters */
                                  * chorus too in the stereo ones. GSID 27: SKF4 holds it, the fixed layouts don't */
     G_RTONE, G_RLOW, G_RPRE,
     G_MASTER_LOUD, G_MASTER_CEILING, G_MASTER_ON, G_MASTER_WIDTH,
+#if SILLAGE_CS2X
+    /* (CS2X) GLOBAL's CS2X: OFF (a standalone project: no CS2X page, nothing sent) / ON (the CS2X pages, the SysEx).
+     * Then FX > CS2X REVERB 1..4: the Yamaha CS2x's system Reverb, sent as XG SysEx (cs2x.c). TYPE (0 "--": not
+     * sent), then Reverb Parameters 1..15 of the CS2x Data List's Effect Parameter List (p. 21), stored as the raw
+     * XG data byte (cs2x_xg.h). Appended: a project of before loads them at their defaults (gsid_get), stock Sillage
+     * passes them over. (A G_* stock adds later goes before this block: these projects' CS2X values then shift) */
+    G_CS2X,
+    G_CSR_TYPE,
+    G_CSR_P1, G_CSR_P2, G_CSR_P3, G_CSR_P4, G_CSR_P5, G_CSR_P6, G_CSR_P7, G_CSR_P8,
+    G_CSR_P9, G_CSR_P10, G_CSR_P11, G_CSR_P12, G_CSR_P13, G_CSR_P14, G_CSR_P15,
+#endif
     G_COUNT
 };
 enum { DM_MONO, DM_STEREO, DM_PING };   /* G_DMODE */

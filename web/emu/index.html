@@ -100,11 +100,19 @@ footer small { font-size: 11px; opacity: .8; }
   <span><kbd>Shift</kbd>-click holds a button</span>
 </p>
 
+<section id="midiout" hidden style="max-width:720px;margin:1em auto;font:13px/1.4 ui-monospace,monospace">
+  <!-- (CS2X) MIDI OUT: the emulated FM-1's USB MIDI to a port of this computer (a USB-MIDI interface to the CS2x), and a log -->
+  <label>MIDI OUT → <select id="mo-port"><option value="">(log only)</option></select></label>
+  <label style="margin-left:1em"><input type="checkbox" id="mo-notes"> log notes / CC</label>
+  <button id="mo-clear" style="margin-left:1em">clear</button>
+  <pre id="mo-log" style="height:14em;overflow:auto;background:#111;color:#9f9;padding:.5em;margin:.5em 0"></pre>
+</section>
+
 <footer>
   <small class="version">@VERSION@@PREVIEW@</small><br>
   Sillage is based on Skiff by illuminus5 and Felucca by Leo Kuroshita, Hügelton Instruments · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after charlesvestal's <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · DotGothic16 font, <a href="fonts/OFL.txt">SIL OFL 1.1</a><br>
   Studio Dry uses <a href="https://versilian-studios.com/virtuosity-drums/">Virtuosity Drums</a> recordings by Versilian Studios and Karoryfer Samples (CC0).<br>
-  Saves stay in this browser. Not here: USB (the editor, MIDI out, audio), the TRS MIDI jack.<br>
+  Saves stay in this browser. MIDI OUT: the panel above (Web MIDI, SysEx allowed). Not here: the editor, USB audio, the TRS MIDI jack.<br>
   <nav><a href="../webapp/installer/">Install</a><a href="../webapp/editor/">Editor</a><a href="https://github.com/lelacnoir-lab/Sillage/blob/main/Prise-en-main.md">Guide Sillage</a><a href="https://github.com/lelacnoir-lab/Sillage">Source</a></nav>
   <small>M-VAVE and FM-1 are trademarks of their respective owners. Sillage is not affiliated with or endorsed by them.</small>
 </footer>
@@ -377,6 +385,73 @@ async function midiOn() {
   } catch { /* no permission: the panel only */ }
 }
 
+// ------------------------------------------------------------------ (CS2X) MIDI OUT: Web MIDI output and the log
+const moPort = document.getElementById("mo-port"), moLog = document.getElementById("mo-log");
+const moNotes = document.getElementById("mo-notes");
+let moAccess = null, moRun = [];
+document.getElementById("mo-clear").onclick = () => { moLog.textContent = ""; };
+const CSR_PARAM = ["", "TIME", "DIFFUSION", "INIT DELAY", "HPF", "LPF", "WIDTH", "HEIGHT", "DEPTH", "WALL VARY",
+                   "DRY/WET", "REV DELAY", "DENSITY", "ER/REV", "HIGH DAMP", "FEEDBACK"];
+const CSR_TYPE = { "0,0": "NO EFFECT", "1,0": "HALL 1", "1,1": "HALL 2", "2,0": "ROOM 1", "2,1": "ROOM 2", "2,2": "ROOM 3",
+                   "3,0": "STAGE 1", "3,1": "STAGE 2", "4,0": "PLATE", "16,0": "WHITE ROOM", "17,0": "TUNNEL",
+                   "18,0": "CANYON", "19,0": "BASEMENT" };
+const hex = (a) => Array.from(a, (b) => b.toString(16).toUpperCase().padStart(2, "0")).join(" ");
+function moDescribe(m) {
+  if (m[0] !== 0xF0) return "";
+  if (m[1] === 0x43 && m[3] === 0x4C && m[4] === 0x02 && m[5] === 0x01) {
+    const a = m[6];
+    if (a === 0x00) return `XG Reverb Type = ${CSR_TYPE[m[7] + "," + m[8]] || "?"}`;
+    const k = a <= 0x0B ? a - 1 : a >= 0x10 && a <= 0x15 ? a - 5 : 0;
+    return k ? `XG Reverb Param ${k} (${CSR_PARAM[k] || "?"}) = ${m[7]}` : "XG Reverb ?";
+  }
+  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x40)
+    return `CS2x Perf Reverb Type = ${CSR_TYPE[m[7] + "," + m[8]] || "?"}`;
+  return "SysEx";
+}
+function moLine(t) {
+  const at = (performance.now() / 1000).toFixed(3).padStart(9);
+  moLog.textContent += `${at}  ${t}\n`;
+  if (moLog.textContent.length > 60000) moLog.textContent = moLog.textContent.slice(-40000);
+  moLog.scrollTop = moLog.scrollHeight;
+}
+// the bytes as messages (SysEx kept whole across posts); each sent to the port, the SysEx and (ticked) the rest logged
+function midiOut(bytes) {
+  const out = moAccess && moPort.value ? moAccess.outputs.get(moPort.value) : null;
+  const LEN = { 0x80: 3, 0x90: 3, 0xA0: 3, 0xB0: 3, 0xC0: 2, 0xD0: 2, 0xE0: 3 };
+  let i = 0;
+  while (i < bytes.length) {
+    const b = bytes[i];
+    if (moRun.length || b === 0xF0) {
+      moRun.push(b); i++;
+      if (b === 0xF7) {
+        const m = moRun; moRun = [];
+        try { out && out.send(m); } catch (e) { moLine("! " + e.message); }
+        moLine(`${hex(m).padEnd(32)} ${moDescribe(m)}`);
+      }
+      continue;
+    }
+    if (b >= 0xF8) { try { out && out.send([b]); } catch {} i++; continue; }   // clock, start, stop: sent, not logged
+    const n = LEN[b & 0xF0] || 1, m = Array.from(bytes.subarray(i, i + n));
+    i += n;
+    try { out && out.send(m); } catch {}
+    if (moNotes.checked) moLine(hex(m));
+  }
+}
+async function midiOutOn() {
+  if (!navigator.requestMIDIAccess) { moLine("this browser has no Web MIDI: log only"); return; }
+  try {
+    moAccess = await navigator.requestMIDIAccess({ sysex: true });
+    const fill = () => {
+      const keep = moPort.value;
+      moPort.length = 1;
+      for (const o of moAccess.outputs.values()) moPort.add(new Option(o.name, o.id));
+      moPort.value = [...moAccess.outputs.keys()].includes(keep) ? keep : "";
+    };
+    moAccess.addEventListener("statechange", fill);
+    fill();
+  } catch { moLine("no SysEx permission: log only"); }
+}
+
 // ------------------------------------------------------------------ switching on
 const status = document.getElementById("status");
 const say = (t) => { status.textContent = t; status.hidden = !t; };
@@ -395,7 +470,8 @@ async function switchOn() {
     await new Promise((res, rej) => {
       node.port.onmessage = (e) => {
         const m = e.data;
-        if (m.type === "ready") res();
+        if (m.type === "midiout") midiOut(m.bytes);
+        else if (m.type === "ready") { document.getElementById("midiout").hidden = !m.midiOut; res(); }   // (CS2X) stock: no panel
         else if (m.type === "error") rej(new Error(m.message));
         else if (m.type === "frame") {
           if (typeof m.light === "boolean") document.documentElement.classList.toggle("palette-clair", m.light);
@@ -417,6 +493,7 @@ async function switchOn() {
     syncKeys();
     send({ type: "visible", on: !document.hidden });
     midiOn();
+    if (!document.getElementById("midiout").hidden) midiOutOn();
   } catch (err) {
     node = null;
     go.disabled = false;

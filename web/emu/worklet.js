@@ -59,7 +59,7 @@ if (typeof registerProcessor === "function") {
           ex.web_boot();
           this.ex = ex;
           this.sentWrites = ex.web_flash_writes_count();
-          this.port.postMessage({ type: "ready", rate: ex.web_sample_rate() });
+          this.port.postMessage({ type: "ready", rate: ex.web_sample_rate(), midiOut: !!ex.web_midi_out });   // (CS2X) a SILLAGE_CS2X build
         } catch (err) {
           this.port.postMessage({ type: "error", message: String(err && err.message || err) });
         }
@@ -132,6 +132,10 @@ if (typeof registerProcessor === "function") {
       const out = outputs[0], n = out[0].length;
       const t0 = clock();
       ex.web_render(n);
+      if (ex.web_midi_out) {                          // (CS2X) MIDI OUT: the device's bytes to the page (Web MIDI, the log)
+        const nb = ex.web_midi_out();
+        if (nb) this.port.postMessage({ type: "midiout", bytes: new Uint8Array(ex.memory.buffer, ex.web_midi_out_buf(), nb).slice() });
+      }
       this.busy += clock() - t0;
       this.frames += n;
       out[0].set(new Float32Array(ex.memory.buffer, ex.web_out_l(), n));

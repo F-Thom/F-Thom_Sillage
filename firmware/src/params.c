@@ -99,6 +99,9 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
 #define PE(l, n, df) {l, n, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, F_ENUM, 0}
 
 #include "track_eq_table.h"
+#if SILLAGE_CS2X
+#include "cs2x_xg.h"                /* (CS2X) the CS2x's reverb types and value tables */
+#endif
 
 static const param_desc_t TP[P_COUNT] = {
     [P_WT_SUB] = PD("SUB", F_PCT, 0, 127, 0),
@@ -259,6 +262,27 @@ static const param_desc_t GP[G_COUNT] = {
     [G_MASTER_ON] = PE("MASTER FX", N_ONOFF, 0),
     [G_MASTER_WIDTH] = PD("WIDTH", F_INT, 0, 50, 0),
     [G_RTYPE] = PE("TYPE", N_RTYPE, 0),
+#if SILLAGE_CS2X
+    [G_CS2X] = PE("CS2X", N_ONOFF, 0),                    /* (CS2X) GLOBAL: OFF a standalone project, ON with a CS2x */
+    /* (CS2X) FX > CS2X REVERB 1..4: the raw XG bytes, ranges as the Data List's Effect Parameter List (p. 21); the
+     * defaults are Sillage's (a long, all-wet hall send), the CS2x's own come with its type and are not known here */
+    [G_CSR_TYPE] = PE("TYPE", N_CSRTYPE, CSR_NONE),
+    [G_CSR_P1] = PD("TIME", F_XG_RT, 0, 69, 18),          /* Reverb Time, table #4: 2.1 s */
+    [G_CSR_P2] = PD("DIFFUSE", F_INT, 0, 10, 10),         /* Diffusion */
+    [G_CSR_P3] = PD("INIT DLY", F_XG_MS, 0, 63, 8),       /* Initial Delay, table #5 */
+    [G_CSR_P4] = PD("HPF", F_XG_HZ, 0, 52, 0),            /* HPF Cutoff, table #3: THRU .. 8.0 kHz */
+    [G_CSR_P5] = PD("LPF", F_XG_HZ, 34, 60, 60),          /* LPF Cutoff, table #3: 1.0 kHz .. THRU */
+    [G_CSR_P6] = PD("WIDTH", F_XG_M, 0, 37, 20),          /* (WHITE ROOM .. BASEMENT) table #11 */
+    [G_CSR_P7] = PD("HEIGHT", F_XG_M, 0, 73, 20),
+    [G_CSR_P8] = PD("DEPTH", F_XG_M, 0, 104, 20),
+    [G_CSR_P9] = PD("WALL", F_INT, 0, 30, 0),             /* Wall Vary */
+    [G_CSR_P10] = {"DRY/WET", 0, 1, 127, 127, F_XG_BAL, 0},   /* D63>W .. D=W .. D<W63 */
+    [G_CSR_P11] = PD("REV DLY", F_XG_MS, 0, 63, 0),       /* Rev Delay, table #5 */
+    [G_CSR_P12] = PD("DENSITY", F_INT, 0, 4, 3),
+    [G_CSR_P13] = {"ER/REV", 0, 1, 127, 64, F_XG_BAL, 1},     /* E63>R .. E=R .. E<R63 */
+    [G_CSR_P14] = PD("HI DAMP", F_XG_DAMP, 1, 10, 10),    /* High Damp 0.1 .. 1.0 */
+    [G_CSR_P15] = PD("FEEDBACK", F_XG_FB, 1, 127, 64),    /* Feedback Level -63 .. +63 */
+#endif
     /* (Skiff phase 9) GLO > CHORUS's MODE and FEEDBACK, in the ids of the old GM drum part's level and reverb send
      * (inert since 1.0: core.h), so G_COUNT, which the project format and the editor protocol depend on, stays */
     [G_CMODE] = PE("MODE", N_CMODE, 0),
@@ -397,6 +421,18 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
 
 static uint8_t fmt_named;        /* the last param_format was a name (F_ENUM, even "4"): ui_draw.c's digits do not roll it */
 
+#if SILLAGE_CS2X
+/* (CS2X) tenths with a leading zero: 3 -> "0.3" (fmt_fix gives ".3") */
+static void fmt_tenths(char *b, int32_t v)
+{
+    if (v < 10) {
+        b[0] = '0';
+        fmt_fix(b + 1, v, 1);
+    } else
+        fmt_fix(b, v, 1);
+}
+#endif
+
 /* value string (<= 5 chars) and unit for a parameter value */
 static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
@@ -494,6 +530,56 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         break;
     }
+#if SILLAGE_CS2X
+    case F_XG_RT:                                   /* (CS2X) table #4: 0.3 .. 30.0 s */
+        fmt_tenths(val, XG_T4[clamp(v, 0, 69)]);
+        *unit = "s";
+        break;
+    case F_XG_MS:                                   /* (CS2X) table #5: 0.1 .. 99.3 ms */
+        fmt_tenths(val, XG_T5[clamp(v, 0, 63)]);
+        *unit = "ms";
+        break;
+    case F_XG_HZ: {                                 /* (CS2X) table #3: THRU at either end */
+        uint32_t hz = XG_T3[clamp(v, 0, 60)];
+        if (!hz)
+            str_cpy(val, "THRU", 6);
+        else if (hz >= 1000u) {
+            fmt_fix(val, (int32_t)hz / 100, 1);
+            *unit = "kHz";
+        } else {
+            fmt_int(val, (int32_t)hz);
+            *unit = "Hz";
+        }
+        break;
+    }
+    case F_XG_M:                                    /* (CS2X) table #11: 0.5 .. 30.2 m */
+        fmt_tenths(val, XG_T11[clamp(v, 0, 104)]);
+        *unit = "m";
+        break;
+    case F_XG_BAL: {                                /* (CS2X) 1..127: D63 .. D=W .. W63 (E63 .. E=R .. R63) */
+        const char *ab = d->unit ? "ER" : "DW";
+        if (v == 64) {
+            val[0] = ab[0];
+            val[1] = '=';
+            val[2] = ab[1];
+            val[3] = 0;
+        } else {
+            val[0] = ab[v < 64 ? 0 : 1];
+            fmt_int(val + 1, v < 64 ? 64 - v : v - 64);
+        }
+        break;
+    }
+    case F_XG_DAMP:                                 /* (CS2X) 1..10: 0.1 .. 1.0 */
+        fmt_tenths(val, v);
+        break;
+    case F_XG_FB:                                   /* (CS2X) 1..127: -63 .. +63 */
+        if (v > 64) {
+            val[0] = '+';
+            fmt_int(val + 1, v - 64);
+        } else
+            fmt_int(val, v - 64);
+        break;
+#endif
     case F_SEMI:
         fmt_int(val, v);
         if (v > 0) {
@@ -645,7 +731,12 @@ static const page_t PAGES[] = {
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* TYPE: ROOM / SPRING / HALL */
     {"REVERB 2", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RPRE, 0xFF, 0xFF, 0xFF}},
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_CHORUS, {G_CRATE, G_CDEPTH, G_CMODE, G_CFDBK}},   /* ((phase 9) MODE, FEEDBACK) */
+#if SILLAGE_CS2X
+    {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_GLOBAL, {G_BPM, G_SWING, 0xFF, G_CS2X}},   /* ((U3, R8) CLK TUNE: the MENU's;
+                                                                           * (CS2X) KNOB 4: the CS2X pages on / off) */
+#else
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_GLOBAL, {G_BPM, G_SWING, 0xFF, 0xFF}},   /* ((U3, R8) CLK TUNE: the MENU's) */
+#endif
     {"FINAL MASTER", FAM_GLO, SC_GLOBAL, GR_FINAL_MASTER, {G_MASTER_LOUD, G_MASTER_CEILING, G_MASTER_WIDTH, G_MASTER_ON}},
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
@@ -668,6 +759,16 @@ static const page_t PAGES[] = {
     {"FM ENV", FAM_ENV, SC_TRACK, GR_FMOP, {0xFF, 0xFF, 0xFF, 0xFF}}, /* Sillage: direct access to operator envelopes */
     {"PRESET INIT", FAM_EDIT, SC_TRACK, GR_PRESET_INIT, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"SAVE SOUND", FAM_EDIT, SC_TRACK, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},
+#if SILLAGE_CS2X
+    /* (CS2X) the Yamaha CS2x's system Reverb, after REVERB GLOBAL (FX's pages go in this table's order): its TYPE and
+     * Reverb Parameters 1..15 (the Data List's numbers), as XG SysEx (cs2x.c). Appended, so no page before moves.
+     * Shown while GLOBAL's CS2X is ON (ui.c page_visible). 1 the main ones, 2 delays and filters, 3 the rest every
+     * type has, 4 WHITE ROOM .. BASEMENT's own: grey "--" for the others (ui_draw.c card_dead, cs2x.c cs2x_dead) */
+    {"CS2X REVERB 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_TYPE, G_CSR_P1, G_CSR_P10, G_CSR_P2}},
+    {"CS2X REVERB 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P3, G_CSR_P11, G_CSR_P4, G_CSR_P5}},
+    {"CS2X REVERB 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P12, G_CSR_P13, G_CSR_P14, G_CSR_P15}},
+    {"CS2X REVERB 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P6, G_CSR_P7, G_CSR_P8, G_CSR_P9}},
+#endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 /* (2.0, D 1A) the MOD page: the route KNOB 1 picks (0..10): the seven fixed routings (LFO DEST's and ENV DEST's of

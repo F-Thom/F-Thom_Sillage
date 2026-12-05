@@ -1956,10 +1956,17 @@ static void edit_param(uint32_t slot, int32_t steps)
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
+#if SILLAGE_CS2X
+    if (CSR_PAGE(pg) && cs2x_dead(pg->id[slot & 3u]))   /* (CS2X) a "--" card: the reverb type lacks it */
+        return;
+#endif
     v = param_turn(d, *vp, accel(EN_K1 + slot, steps, d->fmt == F_ENUM ? 0 : d->max - d->min));
     if ((vp == &TSEL->p[P_DKSRC] || vp == &TSEL->p[P_FOLLOW]) && v == (int32_t)(song.sel % NTRK) + 1)
         v = v == d->max ? *vp : v + (steps > 0 ? 1 : -1);   /* (Skiff) DUCK BY, (2.1) FOLLOW: never the track itself */
     *vp = (int16_t)v;
+#if SILLAGE_CS2X
+    cs2x_knob(vp);                                     /* (CS2X) GLOBAL's CS2X, FX > CS2X REVERB: their SysEx */
+#endif
     if (vp >= TSEL->p && vp < TSEL->p + P_COUNT) {     /* ((2.5) a track's own: FX > DELAY's SEND, not its TIME) */
         motion_capture(TSEL, (uint32_t)(vp - TSEL->p), *vp);
         ml_knob(TSEL, (uint32_t)(vp - TSEL->p));        /* ((1.3) MIDI LEARN: picked) */
@@ -3133,6 +3140,9 @@ static void ui_input(void)
             edit_param(k, s);
         }
     }
+#if SILLAGE_CS2X
+    cs2x_poll();                                       /* (CS2X) the CS2x's reverb SysEx that is due */
+#endif
     ui_notices();
 }
 

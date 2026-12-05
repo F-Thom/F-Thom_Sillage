@@ -1551,6 +1551,9 @@ static int project_restore_runtime(const project_t *input)
     for (i = 0; i < G_COUNT; i++)                       /* ((Skiff U3, R8) not the unit's CLOCK MIDI IN TUNE: ui.c) */
         if (i != G_SLOT && i != G_LOAD && i != G_SAVE && (unit_g_adopt || !unit_g_id(i)))
             song.g[i] = (int16_t)clamp(p->g[i], GP[i].min, GP[i].max);
+#if SILLAGE_CS2X
+    cs2x_all();                                         /* (CS2X) the project's CS2x reverb out (cs2x_poll: CS2X ON) */
+#endif
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         const proj_trk_t *s = &p->t[k];

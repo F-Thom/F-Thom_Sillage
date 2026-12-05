@@ -199,6 +199,7 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
 #include "../../firmware/src/bank.c"           /* (Skiff: the patterns; phase 5: a project names them) */
+#include "../../firmware/src/chain_simple.c"   /* (Sillage 3.8) A-B-C-D parts, as firmware/src/felucca.c */
 
 /* ------------------------------------------------- main.c and its HAL --- */
 #if FELUCCA_CPU2
@@ -421,7 +422,31 @@ EXPORT void web_boot(void)
 {
     if (!web_booted)
         web_power_on();
+#if SILLAGE_CS2X
+    usb.config = 1;                      /* (CS2X) a host "is there": MIDI OUT fills its ring (usb.c mo_put), the page
+                                          * takes it (web_midi_out); usb.up stays 0, so no register is touched */
+#endif
 }
+
+#if SILLAGE_CS2X
+/* (CS2X) MIDI OUT for the page: the ring's events (usb.c midi_out_q, USB-MIDI packets) as plain MIDI bytes into
+ * web_mo_buf, all of them at once (a render quantum is 2.9 ms: the notes leave up to that early). The bytes taken */
+static uint8_t web_mo_buf[4096];
+EXPORT uint8_t *web_midi_out_buf(void) { return web_mo_buf; }
+EXPORT uint32_t web_midi_out(void)
+{
+    static const uint8_t CIN_LEN[16] = {0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1};
+    uint32_t n = 0;
+    while (mo_r != mo_w && n + 3u <= sizeof web_mo_buf) {
+        uint32_t pkt = midi_out_q[mo_r % MQO], len = CIN_LEN[pkt & 15u], i;
+        for (i = 0; i < len; i++)
+            web_mo_buf[n++] = (uint8_t)(pkt >> (8u * (i + 1u)));
+        mo_r++;
+    }
+    return n;
+}
+EXPORT uint32_t web_cs2x_sent(void) { return cs2x_sent; }
+#endif
 
 /* input, by the printed labels: buttons bit b = B_FX .. B_OCTUP (panel.c), keys bit k = key k (F3 .. G5),
  * encoders by role (EN_SELECT .. EN_K4), MASTER 0..1023 */

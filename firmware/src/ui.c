@@ -712,6 +712,11 @@ static int page_visible(uint32_t i)
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const sheet_t *sh = sheet_of(PAGES[i].graph);
     uint32_t id = PAGES[i].id[0];
+#if SILLAGE_CS2X
+    if (CSR_PAGE(&PAGES[i]))                  /* (CS2X) FX > CS2X REVERB 1..4: while GLOBAL's CS2X is ON (a standalone
+                                               * project: none). (Its ids are G_*: not the P_* tests below) */
+        return song.g[G_CS2X] != 0;
+#endif
     if (id == P_WT_SUB) return TSEL->eng_req % NENGINES == ENGI_WAVETABLE;
     if (PAGES[i].graph == GR_USER && PAGES[i].fam == FAM_EDIT)
         return sound_design_active();
@@ -2040,6 +2045,9 @@ static void midi_pc_poll(void)                       /* main loop (ui_input) */
     }
 }
 #include "midi_learn.c"                           /* (1.3) MIDI LEARN: MENU > MIDI, a knob, a CC */
+#if SILLAGE_CS2X
+#include "cs2x.c"                                 /* (CS2X) FX > CS2X REVERB: the CS2x's reverb as XG SysEx */
+#endif
 #define preset_listed(e) (eng_allowed(song.sel, e) ? preset_shown(e) : 0u)   /* ((Skiff phase 6) the PRESETS list: what
                                                                          * the selected track may play) */
 
