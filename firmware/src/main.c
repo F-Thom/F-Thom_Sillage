@@ -76,7 +76,7 @@ extern void isr_timer5(void);
 static void uh_say(void)
 {
     static const char *const MSG[] = {"", "ON: CONNECT A HUB", "OFF", "MIDI DEVICE READY", "NOT A MIDI DEVICE",
-                                      "LOW SPEED: NOT USABLE", "DEVICE LOST"};
+                                      "LOW SPEED: NO ANSWER", "DEVICE LOST"};
     uint32_t m = uh.msg;
     if (!m)
         return;

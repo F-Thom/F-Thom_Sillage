@@ -371,15 +371,14 @@ static void uh_connect(void)
     uh_midi_t m;
     uint32_t t;
     int ok;
+    uint32_t low;
     uh.dg_line = (uint8_t)fm1_usb_line();
     uh.dg_devctl = (uint8_t)sie_rd(S_DEVCTL);
-    if (uh.dg_devctl & 0x20u) {                         /* low speed (FSDev is bit 6, LSDev bit 5) */
-        if (!uh.tried)
-            uh.msg = UH_MSG_LOW;                        /* said once per attach, as NO MIDI is */
-        uh.tried = 1;
-        uh.result = UH_R_LOW;
-        return;
-    }
+    /* (midi-expansion) a low-speed device (DEVCTL LSDev, bit 5; FSDev is bit 6) on the port itself is tried as any other:
+     * the SIE signals at its speed by itself (the AC79 SDK's host has no low-speed case either), and MIDI's few bytes fit
+     * low speed's 8-byte packets. Behind a hub it would need PRE packets, which this SIE cannot send: still refused
+     * there (uh_hub_port_probe). Melodee refused it here too; untried on a unit */
+    low = (uh.dg_devctl & 0x20u) != 0u;
     /* A root port reset lasts >= 50 ms (USB 2.0 TDRSTR). Some hubs answer only after 400 ms of recovery, so a
      * device that does not answer at all is reset again with a longer wait; one that answered is not. */
     for (t = 0;; t++) {
@@ -399,9 +398,9 @@ static void uh_connect(void)
         uh.result = UH_R_NONE;
     } else {
         if (!uh.tried)
-            uh.msg = UH_MSG_NOMIDI;                     /* said once per attach */
+            uh.msg = low ? UH_MSG_LOW : UH_MSG_NOMIDI;  /* said once per attach */
         uh.tried = 1;
-        uh.result = uh.answered ? UH_R_NOMIDI : UH_R_NOANSWER;
+        uh.result = low && !uh.answered ? UH_R_LOW : uh.answered ? UH_R_NOMIDI : UH_R_NOANSWER;
     }
 }
 
