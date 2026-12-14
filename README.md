@@ -4,12 +4,6 @@ An eight-track groovebox for the M-VAVE FM-1, based on Skiff and Felucca.
 
 [Install / overview](https://lelacnoir-lab.github.io/Sillage/) · [Web editor](https://lelacnoir-lab.github.io/Sillage/editor.html) · [Demo](https://lelacnoir-lab.github.io/Sillage/demo.html) · [Download 3.9.1](https://github.com/lelacnoir-lab/Sillage/releases/tag/v3.9.1)
 
-## Official promotional video
-
-[![Watch the official SILLAGE promotional video on YouTube](https://i.ytimg.com/vi/d6Z7eu4xjPs/hqdefault.jpg)](https://www.youtube.com/shorts/d6Z7eu4xjPs)
-
-[▶ Watch SILLAGE in action on YouTube](https://www.youtube.com/shorts/d6Z7eu4xjPs)
-
 ## Updated in 3.9.1
 
 - Coloured frame around the selected track in LIVE JAM, with larger track/sound text and reliable GLO closing.
