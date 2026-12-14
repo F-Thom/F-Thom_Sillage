@@ -185,6 +185,9 @@ static void usb_serial_apply(void)
 static const char *uh_status(void)
 {
     static char b[20] __attribute__((section(".pool")));
+#ifdef FELUCCA_WEB
+    return "NOT IN EMULATOR";                           /* (web/emu: no USB port; uh_task does nothing there) */
+#endif
     if (!uh.on)
         return uh.want ? "STARTING" : "OFF";
     if (uh.run) {
