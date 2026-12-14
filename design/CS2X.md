@@ -130,9 +130,10 @@ pattern launch, chains, song mode and mute.
 ### 5.3 Effects
 
 - Fewer pages than the first attempt, because the CS2x offers fewer settings in Performance mode.
-- **No Variation page in the first iteration**: the Variation only affects the Performance (channel 1), not the parts the FM-1
-  plays. It can be added later if there is enough ROM and RAM. (The current `cs2x` code still has the CS2X VARI pages from
-  step 1; see section 8.)
+- **No Variation at all in the first iteration**, neither its type nor its parameters (decided 2026-12-14). The Variation
+  only affects the Performance (channel 1), not the parts the FM-1 plays, and it is controlled from the CS2x's own buttons. It
+  is a nice-to-have, to be added later if there is enough ROM and RAM. (The current `cs2x` code still has the Variation type
+  and the CS2X VARI pages from step 1; see section 8.)
 - Sillage's audio effects only act on the FM-1's own sound: per-track FX (insert, drive, slicer, duck, EQ, delay send), the
   global reverb, delay and chorus, the master, the PERFORM layer and throws. Some could be imitated on the CS2x with MIDI
   commands in parallel, but probably not all of them.
@@ -186,7 +187,7 @@ Build and size check: `JIELI_TOOLCHAIN=~/.jieli/toolchain AC79_SDK=~/fw-AC79_AIo
 |---|---|
 | Rebase on Sillage 3.9.1 | Done 2026-12-14 |
 | Step 1: native model-63 SysEx only; XG effect pages removed. Pages: CS2X FX (3 types), CS2X VARI 1–2 (Variation 1–5, 10) | Done 2026-12-14, commit `e436cb4` |
-| Known issue: the Variation type list offers NO FX, which mutes the Performance's layers (3.5) | Open. Moot if the Variation page goes (5.3). |
+| Remove the Variation type and the CS2X VARI pages from the code (5.3) | To do. This also removes the known issue that the Variation list's NO FX mutes the Performance's layers (3.5), and frees the Variation tables. |
 | Drum per-note NRPN test (3.4) | To do, with a new editor version |
 | Make the CS2X build fit (7) | To do |
 | CS2x drum track (5.1), synth tracks (5.2), saving (5.7), project load (5.5) | To design |
