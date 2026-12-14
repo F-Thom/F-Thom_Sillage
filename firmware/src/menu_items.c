@@ -184,7 +184,7 @@ static void usb_serial_apply(void)
  * NO MIDI); READY and the packets sent so far (IN ONLY: the device has no MIDI OUT endpoint); LOST: it went away */
 static const char *uh_status(void)
 {
-    static char b[20] __attribute__((section(".pool")));
+    static char b[24] __attribute__((section(".pool")));
 #ifdef FELUCCA_WEB
     return "NOT IN EMULATOR";                           /* (web/emu: no USB port; uh_task does nothing there) */
 #endif
@@ -195,6 +195,18 @@ static const char *uh_status(void)
             return "READY IN ONLY";
         str_cpy(b, "READY ", sizeof b);
         fmt_int(b + str_len(b), (int32_t)(uh.pkts_out % 100000u));
+        return b;
+    }
+    if (uh.why && (uh.result == UH_R_LOST || uh.result == UH_R_NOMIDI || !fm1_usb_line() ||
+                   (!uh.tried && !uh.tries))) {          /* dropped, and nothing better to say: "LOST F3 x2" */
+        uint32_t n;
+        str_cpy(b, "LOST F", sizeof b);
+        n = str_len(b);
+        b[n++] = (char)('0' + uh.why % 10u);
+        b[n++] = ' ';
+        b[n++] = 'x';
+        b[n] = 0;
+        fmt_int(b + n, (int32_t)uh.drops);
         return b;
     }
     if (!fm1_usb_line())
@@ -220,6 +232,11 @@ static const char *uh_status(void)
         b[n++] = ' ';                                   /* "P": POWER as last written (0 or 4: 0x40) */
         b[n++] = 'P';
         b[n++] = HX[uh.dg_power >> 4];
+        if (uh.why) {                                   /* "F": why the device was last dropped (usb_host.c uh_fail) */
+            b[n++] = ' ';
+            b[n++] = 'F';
+            b[n++] = (char)('0' + uh.why % 10u);
+        }
         b[n] = 0;
         return b;
     }
@@ -230,7 +247,7 @@ static const char *uh_status(void)
 static uint32_t uh_sig(void)
 {
     return uh.want + uh.on * 3u + uh.run * 7u + uh.result * 11u + uh.tried * 13u + uh.pkts_out * 17u +
-           (uh.on ? fm1_usb_line() * 19u : 0u) + (uh.hub[0].addr != 0) * 23u + uh.tries * 29u;
+           (uh.on ? fm1_usb_line() * 19u : 0u) + (uh.hub[0].addr != 0) * 23u + uh.tries * 29u + uh.why * 31u + uh.drops * 37u;
 }
 #endif
 static const menu_flag_t *menu_flag(uint32_t row)

@@ -64,7 +64,7 @@ static struct {
     uint8_t msg;                                        /* one UH_MSG_* for main.c to show */
     uint8_t result;                                     /* (midi-expansion) UH_R_*: why no device runs */
     uint8_t dg_line, dg_devctl;                         /* (midi-expansion) at the last attempt: D+/D- (fm1_usb_line), DEVCTL */
-    uint8_t tries, dg_power;                            /* (midi-expansion) root probes not answered since the attach; POWER */
+    uint8_t tries, dg_power, why, drops;               /* (midi-expansion) root probes not answered since the attach; POWER; uh_fail why, drops */
     volatile uint8_t errors;
     uint32_t t_ms, retry_ms;
     uint32_t tx_ms, hub_poll_ms;
@@ -426,6 +426,7 @@ static void uh_task(uint32_t now)
         uh.fault = 0;
         uh.tried = 0;
         uh.tries = 0;
+        uh.why = uh.drops = 0;
         uh.result = UH_R_NONE;
         if (uh.want) {
 #if FELUCCA_UAC
@@ -508,10 +509,14 @@ static void uh_task(uint32_t now)
 }
 
 /* ------------------------------------------------------ TIMER5 ISR --- */
-static void uh_fail(void)
+/* (midi-expansion) why: 1 the line idle (unplugged, or the hub lost), 2 OUT stalled, 3 OUT not ACKed in 500 ms, 4 OUT
+ * errors, 5 IN stalled, 6 IN errors; kept for MENU > MIDI > USB HOST ("F3") until the host is switched */
+static void uh_fail(uint32_t why)
 {
     uh.run = 0;
     uh.fault = 1;
+    uh.why = (uint8_t)why;
+    uh.drops++;
 }
 
 /* MIDI OUT to the device: the events that are due (usb.c mo_take, as ep1_tx sends them to a computer), one packet
@@ -523,12 +528,12 @@ static void uh_tx_poll(void)
     uint32_t csr = sie_rd(S_TXCSR1), n;
     if (uh.tx_count) {
         if ((csr & 0x20u) || fm1_ms - uh.tx_ms >= 500u) {   /* RxStall, or no ACK in 500 ms */
-            uh_fail();
+            uh_fail(csr & 0x20u ? 2u : 3u);
             return;
         }
         if (csr & 0x84u) {                              /* Error / NAK timeout */
             if ((csr & 4u) && ++uh.tx_errors >= UH_MAX_ERRORS) {
-                uh_fail();
+                uh_fail(4);
                 return;
             }
             sie_wr(S_TXCSR1, 0x01u);                    /* send the FIFO again, the data toggle kept */
@@ -565,7 +570,7 @@ static void uh_poll(void)
     uint32_t csr, n, i;
     if (!fm1_usb_line()) {
         /* EOP also drives SE0 briefly. Require 8 ms of idle samples, not one sample during a packet. */
-        if (++uh.line_idle >= 16u) uh_fail();
+        if (++uh.line_idle >= 16u) uh_fail(1);
         return;
     }
     uh.line_idle = 0;
@@ -574,12 +579,12 @@ static void uh_poll(void)
     if (!uh.run || !uh.in_ep) return;
     csr = sie_rd(S_RXCSR1);
     if (csr & 0x40u) {                                  /* RxStall: the endpoint is gone */
-        uh_fail();
+        uh_fail(5);
         return;
     }
     if (csr & 0x0Cu) {                                  /* Error / DataError: no usable answer */
         if (++uh.errors >= UH_MAX_ERRORS) {
-            uh_fail();
+            uh_fail(6);
             return;
         }
         sie_wr(S_RXCSR1, 0x20u);                        /* the flags clear (written 0) and the request goes again; the
