@@ -201,6 +201,20 @@ static const char *uh_status(void)
         return uh.result == UH_R_LOST ? "LOST" : "NO DEVICE";
     if (!uh.tried)
         return "CONNECTING";
+    if (uh.result == UH_R_LOW || uh.result == UH_R_NOANSWER) {   /* + what was seen: "L" the D+/D- levels (2 D+: full
+                                                         * speed, 1 D-: low speed), "D" DEVCTL in hex */
+        static const char HX[] = "0123456789ABCDEF";
+        uint32_t n;
+        str_cpy(b, uh.result == UH_R_LOW ? "LOW SPD L" : "NO ANS L", sizeof b);
+        n = str_len(b);
+        b[n++] = (char)('0' + (uh.dg_line & 3u));
+        b[n++] = ' ';
+        b[n++] = 'D';
+        b[n++] = HX[uh.dg_devctl >> 4];
+        b[n++] = HX[uh.dg_devctl & 15u];
+        b[n] = 0;
+        return b;
+    }
     return uh.result == UH_R_LOW ? "LOW SPEED" : uh.result == UH_R_NOANSWER ? "NO ANSWER" :
            uh.hub[0].addr ? "HUB, NO MIDI" : "NOT MIDI";
 }

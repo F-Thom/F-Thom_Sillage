@@ -63,6 +63,7 @@ static struct {
     uint8_t in_ep, out_mps, tx_count, tx_errors, line_idle;   /* tx_count: events in the packet sent */
     uint8_t msg;                                        /* one UH_MSG_* for main.c to show */
     uint8_t result;                                     /* (midi-expansion) UH_R_*: why no device runs */
+    uint8_t dg_line, dg_devctl;                         /* (midi-expansion) at the last attempt: D+/D- (fm1_usb_line), DEVCTL */
     volatile uint8_t errors;
     uint32_t t_ms, retry_ms;
     uint32_t tx_ms, hub_poll_ms;
@@ -370,7 +371,9 @@ static void uh_connect(void)
     uh_midi_t m;
     uint32_t t;
     int ok;
-    if (sie_rd(S_DEVCTL) & 0x20u) {                     /* low speed (FSDev is bit 6, LSDev bit 5) */
+    uh.dg_line = (uint8_t)fm1_usb_line();
+    uh.dg_devctl = (uint8_t)sie_rd(S_DEVCTL);
+    if (uh.dg_devctl & 0x20u) {                         /* low speed (FSDev is bit 6, LSDev bit 5) */
         if (!uh.tried)
             uh.msg = UH_MSG_LOW;                        /* said once per attach, as NO MIDI is */
         uh.tried = 1;
