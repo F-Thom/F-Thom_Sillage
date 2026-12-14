@@ -216,6 +216,19 @@ def write_smk_ldr(ota):
 
 # ---- app
 
+def build_tag():
+    """(midi-expansion) "branch commit" for MENU > ABOUT, so the unit says which build it runs; a "+" after the commit:
+    built from changes not committed (build/ ignored: its generated headers change with every build)"""
+    def git(*a):
+        r = subprocess.run(["git", *a], cwd=SRC, capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    br, h = git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--short=7", "HEAD")
+    if not h:
+        return "local build"
+    dirty = git("status", "--porcelain", "--", ".", ":!build")
+    return f"{br} {h}{'+' if dirty else ''}"[:24]
+
+
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
@@ -231,6 +244,7 @@ def build_app():
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append(f'-DSILLAGE_BUILD="{build_tag()}"')   # (midi-expansion) MENU > ABOUT: the branch and commit
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     # felucca.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are

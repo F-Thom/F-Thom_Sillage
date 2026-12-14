@@ -42,3 +42,8 @@
 #ifndef SILLAGE_USB_HOST
 #define SILLAGE_USB_HOST 1       /* USB host: a class-compliant USB-MIDI device (through a powered hub) */
 #endif
+
+/* ---- the build's name ---- */
+#ifndef SILLAGE_BUILD
+#define SILLAGE_BUILD "local build"   /* tools/build.py: "branch commit" (a "+": with changes not committed); MENU > ABOUT */
+#endif
