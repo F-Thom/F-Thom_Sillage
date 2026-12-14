@@ -463,13 +463,13 @@ function moDescribe(m) {
     const name = blk === "Reverb" ? ` (${CSR_PARAM[k] || "?"})` : "";   // (a Chorus parameter's name depends on its type)
     return k ? `XG ${blk} Param ${k}${name} = ${m[7]}` : `XG ${blk} ?`;
   }
-  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x40)
+  if (m[1] === 0x43 && m[3] === 0x63 && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x40)
     return `CS2x Perf Reverb Type = ${CSR_TYPE[m[7] + "," + m[8]] || "?"}`;
-  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x42)
+  if (m[1] === 0x43 && m[3] === 0x63 && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x42)
     return `CS2x Perf Chorus Type = ${CSC_TYPE[m[7] + "," + m[8]] || "?"}`;
-  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x44)
+  if (m[1] === 0x43 && m[3] === 0x63 && m[4] === 0x60 && m[5] === 0x00 && m[6] === 0x44)
     return `CS2x Perf Variation Type = ${VARI_TYPE[m[7] + "," + m[8]] || "?"}`;
-  if (m[1] === 0x43 && m[3] === 0x4B && m[4] === 0x60 && m[5] === 0x00 && m[6] >= 0x46 && m[6] <= 0x51)
+  if (m[1] === 0x43 && m[3] === 0x63 && m[4] === 0x60 && m[5] === 0x00 && m[6] >= 0x46 && m[6] <= 0x51)
     return `CS2x Perf Variation Param ${m[6] === 0x50 ? 10 : (m[6] - 0x46) / 2 + 1} = ${m[7] * 128 + m[8]}`;
   return "SysEx";
 }

@@ -18,11 +18,13 @@
 #define CS2X_XG_H
 #if SILLAGE_CS2X
 
-/* a page of FX > CS2X REVERB 1..4, CHORUS 1..5, VARI 1..6 (params.c PAGES; its knobs are G_CSR_*, G_CSC_*, G_CSV_*) */
-#define CS2X_PAGE(pg) ((pg)->scope == SC_GLOBAL && (pg)->id[0] >= G_CSR_TYPE && (pg)->id[0] <= G_CSV_P16)
-static const char *const N_CSMONO[] = {"MONO", "STEREO", 0};   /* CHORUS's INPUT, PHASER's DIFFUSE .. */
+/* a page of FX > CS2X FX, VARI 1, 2 (params.c PAGES; its knobs are G_CSR_TYPE .. G_CSV_P10) */
+#define CS2X_PAGE(pg) ((pg)->scope == SC_GLOBAL && (pg)->id[0] >= G_CSR_TYPE && (pg)->id[0] <= G_CSV_P10)
+/* the Variation Parameter number (1..5, 10) of card g (G_CSV_P1 .. G_CSV_P10) */
+#define CSV_NUM(g) ((g) == G_CSV_P10 ? 10u : (uint32_t)((g) - G_CSV_P1) + 1u)
+static const char *const N_CSMONO[] = {"MONO", "STEREO", 0};   /* a Variation CHORUS's INPUT, PHASER's DIFFUSE .. */
 
-/* FX > CS2X REVERB 1's TYPE: 0 "--" (Sillage sends nothing), then the CS2x's 13 Reverb Types in the Data List's order */
+/* FX > CS2X FX's REVERB: 0 "--" (Sillage sends nothing), then the CS2x's 13 Reverb Types in the Data List's order */
 #define CSR_TYPES 14u
 static const char *const N_CSRTYPE[CSR_TYPES + 1u] = {"--", "NO FX", "HALL 1", "HALL 2", "ROOM 1", "ROOM 2", "ROOM 3",
                                                       "STAGE 1", "STAGE 2", "PLATE", "WHITE", "TUNNEL", "CANYON",
@@ -31,11 +33,8 @@ static const char *const N_CSRTYPE[CSR_TYPES + 1u] = {"--", "NO FX", "HALL 1", "
 static const uint16_t CSR_TYPE_ML[CSR_TYPES] = {0, 0x0000, 0x0100, 0x0101, 0x0200, 0x0201, 0x0202,
                                                 0x0300, 0x0301, 0x0400, 0x1000, 0x1100, 0x1200, 0x1300};
 #define CSR_NONE 0
-#define CSR_NOFX 1
-#define CSR_WHITE 10                   /* WHITE ROOM, TUNNEL, CANYON, BASEMENT: Parameters 6..9 (Width .. Wall Vary) too */
-static int csr_room(int32_t type) { return type >= CSR_WHITE && type < (int32_t)CSR_TYPES; }
 
-/* FX > CS2X CHORUS 1's TYPE: 0 "--" (Sillage sends nothing), then the CS2x's 15 Chorus Types in the Data List's order
+/* FX > CS2X FX's CHORUS: 0 "--" (Sillage sends nothing), then the CS2x's 15 Chorus Types in the Data List's order
  * (7 letters at most: params.c param_format) */
 #define CSC_TYPES 16u
 static const char *const N_CSCTYPE[CSC_TYPES + 1u] = {"--", "NO FX", "CHORUS1", "CHORUS2", "CHORUS3", "CHORUS4",
@@ -43,33 +42,8 @@ static const char *const N_CSCTYPE[CSC_TYPES + 1u] = {"--", "NO FX", "CHORUS1", 
                                                       "FLANGE2", "FLANGE3", "SYMPHON", "ENS DET", "PHASER", 0};
 static const uint16_t CSC_TYPE_ML[CSC_TYPES] = {0, 0x0000, 0x4100, 0x4101, 0x4102, 0x4108, 0x4200, 0x4201, 0x4202,
                                                 0x4208, 0x4300, 0x4301, 0x4308, 0x4400, 0x5700, 0x4800};
-/* the types' families, which share a parameter list; "--" and NO FX: CHORUS's (their cards stay live) */
-enum { CSF_CHO, CSF_FLG, CSF_SYM, CSF_ENS, CSF_PHA };   /* CHORUS and CELESTE, FLANGER, SYMPHONIC, ENS. DETUNE, PHASER */
-static uint32_t csc_family(int32_t t) { return t < 10 ? CSF_CHO : t < 13 ? CSF_FLG : t == 13 ? CSF_SYM : t == 14 ? CSF_ENS : CSF_PHA; }
-/* each CHORUS card's Chorus Parameter number, by family (0: the family lacks it), in G_CSC_LFOF .. G_CSC_RDLY's order.
- * Chorus-block parameters only (11..13 of CHORUS .. SYMPHONIC, the EQ of ENSEMBLE DETUNE: the variation block's) */
-static const uint8_t CSC_PARAM[17][5] = {
-    /*             CHO FLG SYM ENS PHA */
-    /* LFO FREQ */ {1, 1, 1, 0, 1},
-    /* DEPTH    */ {2, 2, 2, 0, 2},
-    /* DRY/WET  */ {10, 10, 10, 10, 10},
-    /* FEEDBACK */ {3, 3, 0, 0, 4},
-    /* DLY OFS  */ {4, 4, 3, 0, 0},
-    /* INPUT    */ {15, 0, 0, 0, 0},                  /* Input Mode mono / stereo */
-    /* PH DIFF  */ {0, 14, 0, 0, 0},                  /* LFO Phase Difference */
-    /* EQ LO F  */ {6, 6, 6, 0, 6},
-    /* EQ LO G  */ {7, 7, 7, 0, 7},
-    /* EQ HI F  */ {8, 8, 8, 0, 8},
-    /* EQ HI G  */ {9, 9, 9, 0, 9},
-    /* PH OFS   */ {0, 0, 0, 0, 3},                   /* Phase Shift Offset */
-    /* STAGE    */ {0, 0, 0, 0, 11},
-    /* DIFFUSE  */ {0, 0, 0, 0, 12},                  /* Diffusion mono / stereo */
-    /* DETUNE   */ {0, 0, 0, 1, 0},
-    /* L DELAY  */ {0, 0, 0, 2, 0},                   /* Lch Init Delay */
-    /* R DELAY  */ {0, 0, 0, 3, 0},                   /* Rch Init Delay */
-};
 
-/* FX > CS2X VARI 1's TYPE: 0 "--" (Sillage sends nothing), then the CS2x's 64 Variation Types in the Data List's order
+/* FX > CS2X FX's VARI: 0 "--" (Sillage sends nothing), then the CS2x's 64 Variation Types in the Data List's order
  * (Effect Type List, Variation Types, p. 21; 7 letters at most) */
 #define CSV_TYPES 65u
 static const char *const N_CSVTYPE[CSV_TYPES + 1u] = {
@@ -89,11 +63,6 @@ static const uint16_t CSV_TYPE_ML[CSV_TYPES] = {
     0x4E02, 0x5200, 0x5201, 0x5202, 0x5208, 0x5000, 0x5001, 0x5100, 0x5300, 0x5400,
     0x5500, 0x4000};
 
-/* the routing's values */
-static const char *const N_CSVCONN[] = {"INSERT", "SYSTEM", 0};   /* Vari. Connection 0 insertion, 1 system */
-static const char *const N_CSVPART[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
-                                        "16", "OFF", 0};     /* Vari. Part 0..15, OFF (sent as 127) */
-#define CSV_PART_OFF 16
 /* the parameters' named values */
 static const char *const N_CSVINSEL[] = {"L", "R", "L+R", 0};                                    /* X DELAY's Input */
 static const char *const N_CSVER[] = {"S-H", "L-H", "RANDOM", "REVERSE", "PLATE", "SPRING", 0};   /* ER's Type */

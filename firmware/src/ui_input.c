@@ -1970,7 +1970,7 @@ static void edit_param(uint32_t slot, int32_t steps)
         v = v == d->max ? *vp : v + (steps > 0 ? 1 : -1);   /* (Skiff) DUCK BY, (2.1) FOLLOW: never the track itself */
     *vp = (int16_t)v;
 #if SILLAGE_CS2X
-    cs2x_knob(vp);                                     /* (CS2X) GLOBAL's CS2X, FX > CS2X REVERB: their SysEx */
+    cs2x_knob(vp);                                     /* (CS2X) GLOBAL's CS2X, FX > CS2X FX, VARI: their SysEx */
 #endif
     if (vp >= TSEL->p && vp < TSEL->p + P_COUNT) {     /* ((2.5) a track's own: FX > DELAY's SEND, not its TIME) */
         motion_capture(TSEL, (uint32_t)(vp - TSEL->p), *vp);
@@ -3146,7 +3146,7 @@ static void ui_input(void)
         }
     }
 #if SILLAGE_CS2X
-    cs2x_poll();                                       /* (CS2X) the CS2x's reverb SysEx that is due */
+    cs2x_poll();                                       /* (CS2X) the CS2x's effect SysEx that is due */
 #endif
     ui_notices();
 }

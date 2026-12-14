@@ -53,7 +53,7 @@ _Static_assert(NTRK <= 8 && NPART <= VOICES_1CORE && VOICES_2CORE <= NVOICE * NP
 #define FELUCCA_SLICE 1          /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */
 #endif
 #ifndef SILLAGE_CS2X
-#define SILLAGE_CS2X 1           /* (CS2X) the Yamaha CS2x / CS1x support: GLOBAL's CS2X switch, FX > CS2X REVERB 1..4 (cs2x.c)
+#define SILLAGE_CS2X 1           /* (CS2X) the Yamaha CS2x / CS1x support: GLOBAL's CS2X switch, FX > CS2X FX, VARI 1, 2 (cs2x.c)
                                   * and all that comes later. SILLAGE_CS2X=0 builds stock Sillage: every CS2X change of the
                                   * tree sits in an #if SILLAGE_CS2X (grep it), its globals too, so projects and the editor
                                   * see stock's G_COUNT */
@@ -184,30 +184,15 @@ enum {                          /* global parameters */
     G_MASTER_LOUD, G_MASTER_CEILING, G_MASTER_ON, G_MASTER_WIDTH,
 #if SILLAGE_CS2X
     /* (CS2X) GLOBAL's CS2X: OFF (a standalone project: no CS2X page, nothing sent) / ON (the CS2X pages, the SysEx).
-     * Then FX > CS2X REVERB 1..4: the Yamaha CS2x's system Reverb, sent as XG SysEx (cs2x.c). TYPE (0 "--": not
-     * sent), then Reverb Parameters 1..15 of the CS2x Data List's Effect Parameter List (p. 21), stored as the raw
-     * XG data byte (cs2x_xg.h). Appended: a project of before loads them at their defaults (gsid_get), stock Sillage
-     * passes them over. (A G_* stock adds later goes before this block: these projects' CS2X values then shift) */
+     * Then the Yamaha CS2x's effects in Performance mode, as its native SysEx takes them (cs2x.c): FX > CS2X FX, the
+     * Reverb, Chorus and Variation TYPEs (0 "--": not sent); FX > CS2X VARI 1, 2, the Variation's Parameters 1..5
+     * and 10 as their data (up to 14 bits: the delays), what each one is depending on the type (cs2x_xg.h CSV_FAM,
+     * params.c csv_desc_of); a type turned loads its defaults. Appended: a project of before loads them at their
+     * defaults (gsid_get), stock Sillage passes them over. (A G_* stock adds later goes before this block: these
+     * projects' CS2X values then shift.) G_CSR_TYPE .. G_CSV_P10 in one run (cs2x_xg.h CS2X_PAGE) */
     G_CS2X,
-    G_CSR_TYPE,
-    G_CSR_P1, G_CSR_P2, G_CSR_P3, G_CSR_P4, G_CSR_P5, G_CSR_P6, G_CSR_P7, G_CSR_P8,
-    G_CSR_P9, G_CSR_P10, G_CSR_P11, G_CSR_P12, G_CSR_P13, G_CSR_P14, G_CSR_P15,
-    /* (CS2X) FX > CS2X CHORUS 1..5: the CS2x's system Chorus (cs2x.c). TYPE (0 "--"), then one per card, the raw XG
-     * byte; the Chorus Parameter each one is depends on the type's family (cs2x_xg.h CSC_PARAM). G_CSR_TYPE ..
-     * G_CSC_RDLY in one run (cs2x_xg.h CS2X_PAGE) */
-    G_CSC_TYPE,
-    G_CSC_LFOF, G_CSC_DEPTH, G_CSC_WET,
-    G_CSC_FB, G_CSC_DOFS, G_CSC_INPUT, G_CSC_PHDIF,
-    G_CSC_EQLF, G_CSC_EQLG, G_CSC_EQHF, G_CSC_EQHG,
-    G_CSC_PHOFS, G_CSC_STAGE, G_CSC_DIFF,
-    G_CSC_DETUNE, G_CSC_LDLY, G_CSC_RDLY,
-    /* (CS2X) FX > CS2X VARI 1..6: the CS2x's Variation (cs2x.c). TYPE (0 "--"), its routing (CONNECT, PART, RETURN,
-     * PAN, the sends to the Reverb and the Chorus), then Variation Parameters 1..16 as their data (up to 14 bits: the
-     * delays); what each one is, its range and its unit, depend on the type (cs2x_xg.h CSV_FAM, params.c csv_desc).
-     * A type turned loads its defaults. G_CSR_TYPE .. G_CSV_P16 in one run (cs2x_xg.h CS2X_PAGE) */
-    G_CSV_TYPE, G_CSV_CONN, G_CSV_PART, G_CSV_RET, G_CSV_PAN, G_CSV_SREV, G_CSV_SCHO,
-    G_CSV_P1, G_CSV_P2, G_CSV_P3, G_CSV_P4, G_CSV_P5, G_CSV_P6, G_CSV_P7, G_CSV_P8,
-    G_CSV_P9, G_CSV_P10, G_CSV_P11, G_CSV_P12, G_CSV_P13, G_CSV_P14, G_CSV_P15, G_CSV_P16,
+    G_CSR_TYPE, G_CSC_TYPE, G_CSV_TYPE,
+    G_CSV_P1, G_CSV_P2, G_CSV_P3, G_CSV_P4, G_CSV_P5, G_CSV_P10,
 #endif
     G_COUNT
 };

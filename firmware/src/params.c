@@ -264,59 +264,15 @@ static const param_desc_t GP[G_COUNT] = {
     [G_RTYPE] = PE("TYPE", N_RTYPE, 0),
 #if SILLAGE_CS2X
     [G_CS2X] = PE("CS2X", N_ONOFF, 0),                    /* (CS2X) GLOBAL: OFF a standalone project, ON with a CS2x */
-    /* (CS2X) FX > CS2X REVERB 1..4: the raw XG bytes, ranges as the Data List's Effect Parameter List (p. 21); the
-     * defaults are Sillage's (a long, all-wet hall send), the CS2x's own come with its type and are not known here */
-    [G_CSR_TYPE] = PE("TYPE", N_CSRTYPE, CSR_NONE),
-    [G_CSR_P1] = PD("TIME", F_XG_RT, 0, 69, 18),          /* Reverb Time, table #4: 2.1 s */
-    [G_CSR_P2] = PD("DIFFUSE", F_INT, 0, 10, 10),         /* Diffusion */
-    [G_CSR_P3] = PD("INIT DLY", F_XG_MS, 0, 63, 8),       /* Initial Delay, table #5 */
-    [G_CSR_P4] = PD("HPF", F_XG_HZ, 0, 52, 0),            /* HPF Cutoff, table #3: THRU .. 8.0 kHz */
-    [G_CSR_P5] = PD("LPF", F_XG_HZ, 34, 60, 60),          /* LPF Cutoff, table #3: 1.0 kHz .. THRU */
-    [G_CSR_P6] = PD("WIDTH", F_XG_M, 0, 37, 20),          /* (WHITE ROOM .. BASEMENT) table #11 */
-    [G_CSR_P7] = PD("HEIGHT", F_XG_M, 0, 73, 20),
-    [G_CSR_P8] = PD("DEPTH", F_XG_M, 0, 104, 20),
-    [G_CSR_P9] = PD("WALL", F_INT, 0, 30, 0),             /* Wall Vary */
-    [G_CSR_P10] = {"DRY/WET", 0, 1, 127, 127, F_XG_BAL, 0},   /* D63>W .. D=W .. D<W63 */
-    [G_CSR_P11] = PD("REV DLY", F_XG_MS, 0, 63, 0),       /* Rev Delay, table #5 */
-    [G_CSR_P12] = PD("DENSITY", F_INT, 0, 4, 3),
-    [G_CSR_P13] = PD("ER/REV", F_XG_ER, 1, 127, 64),      /* E63>R .. E=R .. E<R63 */
-    [G_CSR_P14] = PD("HI DAMP", F_XG_DAMP, 1, 10, 10),    /* High Damp 0.1 .. 1.0 */
-    [G_CSR_P15] = PD("FEEDBACK", F_XG_FB, 1, 127, 64),    /* Feedback Level -63 .. +63 */
-    /* (CS2X) FX > CS2X CHORUS 1..5: ranges as the Effect Parameter List (pp. 21, 22); the defaults Sillage's (a slow,
-     * all-wet stereo chorus, flat EQ) */
-    [G_CSC_TYPE] = PE("TYPE", N_CSCTYPE, 0),
-    [G_CSC_LFOF] = PD("LFO FREQ", F_XG_LFO, 0, 127, 12),  /* table #1: 0.51 Hz */
-    [G_CSC_DEPTH] = PD("DEPTH", F_INT, 0, 127, 64),
-    [G_CSC_WET] = {"DRY/WET", 0, 1, 127, 127, F_XG_BAL, 0},
-    [G_CSC_FB] = PD("FEEDBACK", F_XG_FB, 1, 127, 72),     /* +8 */
-    [G_CSC_DOFS] = PD("DLY OFS", F_XG_DOFS, 0, 127, 50),  /* table #2: 5.0 ms */
-    [G_CSC_INPUT] = PE("INPUT", N_CSMONO, 1),             /* CHORUS, CELESTE: Input Mode */
-    [G_CSC_PHDIF] = PD("PH DIFF", F_XG_DEG, 4, 124, 64),  /* FLANGER: LFO Phase Difference -180 .. +180 deg */
-    [G_CSC_EQLF] = PD("EQ LO F", F_XG_HZ, 4, 40, 8),      /* table #3: 32 Hz .. 2.0 kHz; 50 Hz */
-    [G_CSC_EQLG] = PD("EQ LO G", F_XG_DB, 52, 76, 64),    /* -12 .. +12 dB */
-    [G_CSC_EQHF] = PD("EQ HI F", F_XG_HZ, 28, 58, 54),    /* table #3: 500 Hz .. 16.0 kHz; 10 kHz */
-    [G_CSC_EQHG] = PD("EQ HI G", F_XG_DB, 52, 76, 64),
-    [G_CSC_PHOFS] = PD("PH OFS", F_INT, 0, 127, 64),      /* PHASER: Phase Shift Offset */
-    [G_CSC_STAGE] = PD("STAGE", F_INT, 4, 6, 6),          /* PHASER (chorus block): 4 .. 6 */
-    [G_CSC_DIFF] = PE("DIFFUSE", N_CSMONO, 1),            /* PHASER: Diffusion */
-    [G_CSC_DETUNE] = {"DETUNE", 0, 14, 114, 74, F_XG_FB, U_CT},   /* ENSEMBLE DETUNE: -50 .. +50 cents; +10 */
-    [G_CSC_LDLY] = PD("L DELAY", F_XG_DOFS, 0, 127, 30),  /* ENSEMBLE DETUNE: Lch Init Delay, table #2; 3.0 ms */
-    [G_CSC_RDLY] = PD("R DELAY", F_XG_DOFS, 0, 127, 50),  /* .. Rch: 5.0 ms */
-    /* (CS2X) FX > CS2X VARI 1..6: TYPE and the routing (MIDI Data Table <1-2>, 02 01 56..5B; SYSTEM: each part's
-     * Variation send feeds it, as the Reverb), then Parameters 1..16. Their real descriptor follows the type
+    /* (CS2X) FX > CS2X FX: the CS2x's effect types (cs2x_xg.h), 0 "--" (not sent) */
+    [G_CSR_TYPE] = PE("REVERB", N_CSRTYPE, CSR_NONE),
+    [G_CSC_TYPE] = PE("CHORUS", N_CSCTYPE, 0),
+    [G_CSV_TYPE] = PE("VARI", N_CSVTYPE, 0),
+    /* (CS2X) FX > CS2X VARI 1, 2: the Variation's Parameters 1..5, 10. Their real descriptor follows the type
      * (csv_desc_of, page_desc); these only bound what a project holds: any 14-bit data */
-    [G_CSV_TYPE] = PE("TYPE", N_CSVTYPE, 0),
-    [G_CSV_CONN] = PE("CONNECT", N_CSVCONN, 1),
-    [G_CSV_PART] = PE("PART", N_CSVPART, CSV_PART_OFF),  /* (INSERT's part) */
-    [G_CSV_RET] = PD("RETURN", F_INT, 0, 127, 64),       /* -inf .. 0 dB (96) .. +6 dB */
-    [G_CSV_PAN] = PD("PAN", F_XG_PAN, 1, 127, 64),
-    [G_CSV_SREV] = PD("TO REV", F_INT, 0, 127, 0),       /* Send Vari. To Rev. */
-    [G_CSV_SCHO] = PD("TO CHO", F_INT, 0, 127, 0),       /* Send Vari. To Cho. */
 #define CSV_PD(n) PD("PARAM " #n, F_INT, 0, 16383, 0)
     [G_CSV_P1] = CSV_PD(1), [G_CSV_P2] = CSV_PD(2), [G_CSV_P3] = CSV_PD(3), [G_CSV_P4] = CSV_PD(4),
-    [G_CSV_P5] = CSV_PD(5), [G_CSV_P6] = CSV_PD(6), [G_CSV_P7] = CSV_PD(7), [G_CSV_P8] = CSV_PD(8),
-    [G_CSV_P9] = CSV_PD(9), [G_CSV_P10] = CSV_PD(10), [G_CSV_P11] = CSV_PD(11), [G_CSV_P12] = CSV_PD(12),
-    [G_CSV_P13] = CSV_PD(13), [G_CSV_P14] = CSV_PD(14), [G_CSV_P15] = CSV_PD(15), [G_CSV_P16] = CSV_PD(16),
+    [G_CSV_P5] = CSV_PD(5), [G_CSV_P10] = CSV_PD(10),
 #undef CSV_PD
 #endif
     /* (Skiff phase 9) GLO > CHORUS's MODE and FEEDBACK, in the ids of the old GM drum part's level and reverb send
@@ -864,30 +820,13 @@ static const page_t PAGES[] = {
     {"PRESET INIT", FAM_EDIT, SC_TRACK, GR_PRESET_INIT, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"SAVE SOUND", FAM_EDIT, SC_TRACK, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},
 #if SILLAGE_CS2X
-    /* (CS2X) the Yamaha CS2x's system Reverb, after REVERB GLOBAL (FX's pages go in this table's order): its TYPE and
-     * Reverb Parameters 1..15 (the Data List's numbers), as XG SysEx (cs2x.c). Appended, so no page before moves.
-     * Shown while GLOBAL's CS2X is ON (ui.c page_visible). 1 the main ones, 2 delays and filters, 3 the rest every
-     * type has, 4 WHITE ROOM .. BASEMENT's own: grey "--" for the others (ui_draw.c card_dead, cs2x.c cs2x_dead) */
-    {"CS2X REVERB 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_TYPE, G_CSR_P1, G_CSR_P10, G_CSR_P2}},
-    {"CS2X REVERB 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P3, G_CSR_P11, G_CSR_P4, G_CSR_P5}},
-    {"CS2X REVERB 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P12, G_CSR_P13, G_CSR_P14, G_CSR_P15}},
-    {"CS2X REVERB 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_P6, G_CSR_P7, G_CSR_P8, G_CSR_P9}},
-    /* (CS2X) the CS2x's system Chorus, after them: a card for each setting, at the same place whatever the type; grey
-     * "--" where the type's family lacks it (cs2x_xg.h CSC_PARAM). 1 the main ones, 2 the modulation's, 3 the EQ,
-     * 4 PHASER's own, 5 ENSEMBLE DETUNE's own */
-    {"CS2X CHORUS 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_TYPE, G_CSC_LFOF, G_CSC_WET, G_CSC_DEPTH}},
-    {"CS2X CHORUS 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_FB, G_CSC_DOFS, G_CSC_INPUT, G_CSC_PHDIF}},
-    {"CS2X CHORUS 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_EQLF, G_CSC_EQLG, G_CSC_EQHF, G_CSC_EQHG}},
-    {"CS2X CHORUS 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_PHOFS, G_CSC_STAGE, G_CSC_DIFF, 0xFF}},
-    {"CS2X CHORUS 5", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSC_DETUNE, G_CSC_LDLY, G_CSC_RDLY, 0xFF}},
-    /* (CS2X) the CS2x's Variation, after them: 1, 2 its TYPE and routing, 3..6 its Parameters 1..16, each card the
-     * type's own (page_desc: csv_desc_of), grey "--" where the type has none */
-    {"CS2X VARI 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_TYPE, G_CSV_CONN, G_CSV_PART, G_CSV_RET}},
-    {"CS2X VARI 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_PAN, G_CSV_SREV, G_CSV_SCHO, 0xFF}},
-    {"CS2X VARI 3", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P1, G_CSV_P2, G_CSV_P3, G_CSV_P4}},
-    {"CS2X VARI 4", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P5, G_CSV_P6, G_CSV_P7, G_CSV_P8}},
-    {"CS2X VARI 5", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P9, G_CSV_P10, G_CSV_P11, G_CSV_P12}},
-    {"CS2X VARI 6", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P13, G_CSV_P14, G_CSV_P15, G_CSV_P16}},
+    /* (CS2X) the Yamaha CS2x's effects in Performance mode, after REVERB GLOBAL (FX's pages go in this table's order),
+     * as its native SysEx (cs2x.c). Appended, so no page before moves. Shown while GLOBAL's CS2X is ON (ui.c
+     * page_visible). CS2X FX: the three TYPEs; VARI 1, 2: the Variation's Parameters 1..5, 10, each card the type's
+     * own (page_desc: csv_desc_of), grey "--" where the type has none (ui_draw.c card_dead, cs2x.c cs2x_dead) */
+    {"CS2X FX", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSR_TYPE, G_CSC_TYPE, G_CSV_TYPE, 0xFF}},
+    {"CS2X VARI 1", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P1, G_CSV_P2, G_CSV_P3, G_CSV_P4}},
+    {"CS2X VARI 2", FAM_FX, SC_GLOBAL, GR_NONE, {G_CSV_P5, G_CSV_P10, 0xFF, 0xFF}},
 #endif
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
@@ -937,9 +876,9 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
 #if SILLAGE_CS2X
-    if (pg->scope == SC_GLOBAL && id >= G_CSV_P1 && id <= G_CSV_P16) {   /* (CS2X) VARI 3..6: the type's Parameter */
+    if (pg->scope == SC_GLOBAL && id >= G_CSV_P1 && id <= G_CSV_P10) {   /* (CS2X) VARI 1, 2: the type's Parameter */
         *valp = &song.g[id];
-        return csv_desc_of(song.g[G_CSV_TYPE], id - G_CSV_P1 + 1u);
+        return csv_desc_of(song.g[G_CSV_TYPE], CSV_NUM(id));
     }
 #endif
     if (pg->scope == SC_GLOBAL) {
