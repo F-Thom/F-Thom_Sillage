@@ -104,7 +104,11 @@ footer small { font-size: 11px; opacity: .8; }
   <!-- (CS2X) MIDI OUT: the emulated FM-1's USB MIDI to a port of this computer (a USB-MIDI interface to the CS2x), and a log -->
   <label>MIDI OUT → <select id="mo-port"><option value="">(log only)</option></select></label>
   <label style="margin-left:1em"><input type="checkbox" id="mo-notes"> log notes / CC</label>
+  <label style="margin-left:1em"><input type="checkbox" id="mo-clock" checked> send clock</label>
   <button id="mo-clear" style="margin-left:1em">clear</button>
+  <br><span id="mo-state">no port: the log only, nothing is sent</span>
+  <label style="margin-left:1em">test channel <select id="mo-tch"></select></label>
+  <button id="mo-test">TEST NOTE</button>
   <pre id="mo-log" style="height:14em;overflow:auto;background:#111;color:#9f9;padding:.5em;margin:.5em 0"></pre>
 </section>
 
@@ -387,8 +391,41 @@ async function midiOn() {
 
 // ------------------------------------------------------------------ (CS2X) MIDI OUT: Web MIDI output and the log
 const moPort = document.getElementById("mo-port"), moLog = document.getElementById("mo-log");
-const moNotes = document.getElementById("mo-notes");
-let moAccess = null, moRun = [];
+const moNotes = document.getElementById("mo-notes"), moState = document.getElementById("mo-state");
+const moTch = document.getElementById("mo-tch"), moClock = document.getElementById("mo-clock");
+for (let c = 1; c <= 16; c++) moTch.add(new Option(c, c - 1));
+let moAccess = null, moRun = [], moErr = "", moSent = 0;
+// the chosen port, its state shown (sent: how many messages went to it; the last error, if a send failed)
+function moOut() { return moAccess && moPort.value ? moAccess.outputs.get(moPort.value) : null; }
+function moShow() {
+  const out = moOut();
+  moState.textContent = !moAccess ? "no Web MIDI access (SysEx refused?): the log only, nothing is sent" :
+    !out ? "no port chosen: the log only, nothing is sent" :
+    `port "${out.name}": ${out.state}, ${out.connection}; ${moSent} messages sent` + (moErr ? `; LAST ERROR: ${moErr}` : "");
+  moState.style.color = !out || moErr || out.state !== "connected" ? "#f66" : "#9f9";
+}
+// one message to the port; a failure logged once (each new error text) and shown
+function moSend(m) {
+  const out = moOut();
+  if (!out) return;
+  try { out.send(m); moSent++; }
+  catch (e) { if (e.message !== moErr) moLine(`! send failed (${e.name}): ${e.message}`); moErr = e.message; }
+}
+setInterval(moShow, 500);
+moPort.onchange = () => { moErr = ""; moSent = 0; moShow(); const o = moOut(); if (o) o.open().catch((e) => { moErr = e.message; moLine(`! cannot open "${o.name}" (${e.name}): ${e.message}. Is another program using it?`); }); };
+document.getElementById("mo-test").onclick = () => {      // a C4 on the chosen channel, straight to the port (no emulator)
+  const ch = +moTch.value;
+  if (!moOut()) { moLine("TEST NOTE: choose a port first"); return; }
+  moSend([0x90 | ch, 60, 100]);
+  setTimeout(() => moSend([0x80 | ch, 60, 0]), 400);
+  moLine(`TEST NOTE: C4 on channel ${ch + 1} sent to "${moOut().name}"`);
+};
+const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+function moShort(m) {                                     // a channel message in words
+  const s = m[0] & 0xF0, ch = (m[0] & 15) + 1, n = `${NOTE[m[1] % 12]}${Math.floor(m[1] / 12) - 1}`;
+  return s === 0x90 && m[2] ? `Note On  ch ${ch} ${n} vel ${m[2]}` : s === 0x80 || s === 0x90 ? `Note Off ch ${ch} ${n}` :
+    s === 0xB0 ? `CC ch ${ch} #${m[1]} = ${m[2]}` : s === 0xC0 ? `Program ch ${ch} ${m[1] + 1}` : "";
+}
 document.getElementById("mo-clear").onclick = () => { moLog.textContent = ""; };
 const CSR_PARAM = ["", "TIME", "DIFFUSION", "INIT DELAY", "HPF", "LPF", "WIDTH", "HEIGHT", "DEPTH", "WALL VARY",
                    "DRY/WET", "REV DELAY", "DENSITY", "ER/REV", "HIGH DAMP", "FEEDBACK"];
@@ -444,7 +481,6 @@ function moLine(t) {
 }
 // the bytes as messages (SysEx kept whole across posts); each sent to the port, the SysEx and (ticked) the rest logged
 function midiOut(bytes) {
-  const out = moAccess && moPort.value ? moAccess.outputs.get(moPort.value) : null;
   const LEN = { 0x80: 3, 0x90: 3, 0xA0: 3, 0xB0: 3, 0xC0: 2, 0xD0: 2, 0xE0: 3 };
   let i = 0;
   while (i < bytes.length) {
@@ -453,16 +489,16 @@ function midiOut(bytes) {
       moRun.push(b); i++;
       if (b === 0xF7) {
         const m = moRun; moRun = [];
-        try { out && out.send(m); } catch (e) { moLine("! " + e.message); }
+        moSend(m);
         moLine(`${hex(m).padEnd(32)} ${moDescribe(m)}`);
       }
       continue;
     }
-    if (b >= 0xF8) { try { out && out.send([b]); } catch {} i++; continue; }   // clock, start, stop: sent, not logged
+    if (b >= 0xF8) { if (moClock.checked) moSend([b]); i++; continue; }   // clock, start, stop: sent unless "send clock" is off, not logged
     const n = LEN[b & 0xF0] || 1, m = Array.from(bytes.subarray(i, i + n));
     i += n;
-    try { out && out.send(m); } catch {}
-    if (moNotes.checked) moLine(hex(m));
+    moSend(m);
+    if (moNotes.checked) moLine(`${hex(m).padEnd(32)} ${moShort(m)}`);
   }
 }
 async function midiOutOn() {
