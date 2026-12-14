@@ -199,8 +199,13 @@ static const char *uh_status(void)
     }
     if (!fm1_usb_line())
         return uh.result == UH_R_LOST ? "LOST" : "NO DEVICE";
-    if (!uh.tried)
-        return "CONNECTING";
+    if (!uh.tried) {                                    /* (a root that did not answer: which try comes) */
+        if (!uh.tries)
+            return "CONNECTING";
+        str_cpy(b, "CONNECTING TRY ", sizeof b);
+        fmt_int(b + str_len(b), (int32_t)uh.tries + 1);
+        return b;
+    }
     if (uh.result == UH_R_LOW || uh.result == UH_R_NOANSWER) {   /* + what was seen: "L" the D+/D- levels (2 D+: full
                                                          * speed, 1 D-: low speed), "D" DEVCTL in hex */
         static const char HX[] = "0123456789ABCDEF";
@@ -212,6 +217,9 @@ static const char *uh_status(void)
         b[n++] = 'D';
         b[n++] = HX[uh.dg_devctl >> 4];
         b[n++] = HX[uh.dg_devctl & 15u];
+        b[n++] = ' ';                                   /* "P": POWER as last written (0 or 4: 0x40) */
+        b[n++] = 'P';
+        b[n++] = HX[uh.dg_power >> 4];
         b[n] = 0;
         return b;
     }
@@ -222,7 +230,7 @@ static const char *uh_status(void)
 static uint32_t uh_sig(void)
 {
     return uh.want + uh.on * 3u + uh.run * 7u + uh.result * 11u + uh.tried * 13u + uh.pkts_out * 17u +
-           (uh.on ? fm1_usb_line() * 19u : 0u) + (uh.hub[0].addr != 0) * 23u;
+           (uh.on ? fm1_usb_line() * 19u : 0u) + (uh.hub[0].addr != 0) * 23u + uh.tries * 29u;
 }
 #endif
 static const menu_flag_t *menu_flag(uint32_t row)

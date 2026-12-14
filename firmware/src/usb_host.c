@@ -64,6 +64,7 @@ static struct {
     uint8_t msg;                                        /* one UH_MSG_* for main.c to show */
     uint8_t result;                                     /* (midi-expansion) UH_R_*: why no device runs */
     uint8_t dg_line, dg_devctl;                         /* (midi-expansion) at the last attempt: D+/D- (fm1_usb_line), DEVCTL */
+    uint8_t tries, dg_power;                            /* (midi-expansion) root probes not answered since the attach; POWER */
     volatile uint8_t errors;
     uint32_t t_ms, retry_ms;
     uint32_t tx_ms, hub_poll_ms;
@@ -369,7 +370,7 @@ static void uh_host_up(void)
 static void uh_connect(void)
 {
     uh_midi_t m;
-    uint32_t t;
+    uint32_t t, pw;
     int ok;
     uint32_t low;
     uh.dg_line = (uint8_t)fm1_usb_line();
@@ -379,17 +380,27 @@ static void uh_connect(void)
      * low speed's 8-byte packets. Behind a hub it would need PRE packets, which this SIE cannot send: still refused
      * there (uh_hub_port_probe). Melodee refused it here too; untried on a unit */
     low = (uh.dg_devctl & 0x20u) != 0u;
-    /* A root port reset lasts >= 50 ms (USB 2.0 TDRSTR). Some hubs answer only after 400 ms of recovery, so a
-     * device that does not answer at all is reset again with a longer wait; one that answered is not. */
-    for (t = 0;; t++) {
-        sie_wr(S_POWER, 0x08u);                         /* bus reset */
-        uh_wait(50);
-        sie_wr(S_POWER, 0);
-        uh_wait(100u << t);                             /* 100, 200, 400, 800, 1600 ms */
-        uh.next_addr = UH_FIRST_ADDR;
-        uh.answered = 0;
-        if ((ok = uh_probe(0, &m)) || uh.answered || t + 1u == UH_ROOT_TRIES)
-            break;
+    /* (midi-expansion, after Tessera e9b7aa4a / 150e081d: a USB-C hub got no answer to its first request) One root
+     * reset per call. A device that does not answer at all is tried again, as the AC79 SDK's usb_host_mount does: a
+     * fresh SIE (uh_host_up) after 0.5, 1, 2, 4 s, the reset 10 ms longer each time and the recovery after it doubled
+     * (some hubs answer only after 400 ms); from the third try with POWER 0x40, what the SDK writes for a full-speed
+     * host (melodee writes 0). One that answered is not tried again */
+    t = uh.tries;
+    pw = t >= 2u ? 0x40u : 0u;
+    uh.dg_power = (uint8_t)pw;
+    sie_wr(S_POWER, 0x08u | pw);                        /* bus reset */
+    uh_wait(50u + 10u * t);
+    sie_wr(S_POWER, pw);
+    uh_wait(100u << t);                                 /* 100, 200, 400, 800, 1600 ms */
+    uh.next_addr = UH_FIRST_ADDR;
+    uh.answered = 0;
+    ok = uh_probe(0, &m);
+    if (!ok && !uh.answered && t + 1u < UH_ROOT_TRIES) {
+        uh.tries = (uint8_t)(t + 1u);
+        uh.result = low ? UH_R_LOW : UH_R_NOANSWER;     /* so far (the menu shows the try) */
+        uh_host_up();                                   /* (clears seen: 100 ms of a steady line again) */
+        uh.retry_ms = fm1_ms + (250u << uh.tries);
+        return;
     }
     if (ok) {
         uh_start_ep(&m);
@@ -414,6 +425,7 @@ static void uh_task(uint32_t now)
         uh_session_end();
         uh.fault = 0;
         uh.tried = 0;
+        uh.tries = 0;
         uh.result = UH_R_NONE;
         if (uh.want) {
 #if FELUCCA_UAC
@@ -441,6 +453,7 @@ static void uh_task(uint32_t now)
     if (uh.fault) {                                     /* stall, or the controller stopped answering (TIMER5 cleared run) */
         uh_session_end();
         uh.fault = 0;
+        uh.tries = 0;
         uh_host_up();
         uh.retry_ms = now + 500u;
         uh.msg = UH_MSG_LOST;
@@ -457,6 +470,7 @@ static void uh_task(uint32_t now)
         if (uh.line_idle < 5u) uh.line_idle++;
         if (uh.line_idle >= 5u) {                       /* debounce root disconnect while idle too */
             uh.tried = 0;
+            uh.tries = 0;
             uh.hub[0].addr = uh.hub[1].addr = 0;
         }
         return;
