@@ -13,6 +13,9 @@ static int mel_ble_flash_read(void *ctx, uint32_t off, uint8_t *dst, uint32_t n)
     return st_read(off, dst, n);
 }
 
+#if FELUCCA_CPU2
+static uint8_t ble_c1_held;                             /* the radio's start held the second core (said once, below) */
+#endif
 /* the radio's start (rf_init, the calibration: ~160 ms) with the interrupts off, the audio buffer silent (as a flash
  * erase: storage_hw.c); no render runs then and the idle core 1 never fetches from the flash. The caller made sure
  * nothing plays (menu_items.c ble_quiet) */
@@ -20,6 +23,16 @@ static void mel_ble_radio_start(const struct ble_rf_trims *t)
 {
     uint32_t f = irq_save();
     audio_silence();
+#if FELUCCA_CPU2
+    /* (hardware test, 61ba20c: SKIFF CRASH, DBG 0x400, core 0 in rf_init) the second core leaves its RAM waiting loop
+     * while the radio starts (the misreads of hal/fm1_cpu1.h, under the start's bus load) and the PC limits stop the
+     * unit. So it is held first: one core till the next power-on, as when it fails (fm1_cpu1_wait); no job runs now,
+     * the audio interrupt (the only one that hands it work) is off */
+    if (fm1_c1_on) {
+        fm1_cpu1_hold();
+        ble_c1_held = 1;
+    }
+#endif
     ble_hw_wl82_start(t);
     irq_restore(f);
 }
@@ -44,6 +57,12 @@ static void ble_main_poll(void)
     if (mb.boot && ble_quiet())
         (void)ble_set_marked(1);
     mel_ble_poll();
+#if FELUCCA_CPU2
+    if (ble_c1_held == 1u) {
+        ble_c1_held = 2;
+        ui_message("BT ON: 1 CORE TILL RESTART");
+    }
+#endif
     want = ui.menu == 1u && (ui.menu_sel == MI_BLEDEV || ui.menu_sel == MI_BLECON) && mb.on;
     if (want != scan_on || (want && scan_gen != mb.generation)) {   /* (again after a link ends: the scan stops for it) */
         scan_on = (uint8_t)want;
