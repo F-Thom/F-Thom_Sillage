@@ -1649,6 +1649,14 @@ static void project_load(uint32_t slot)
 #if FELUCCA_FLASH && FELUCCA_SLICE
 #include "slice_store.c"                          /* SLICE's MAN slices, kept in the user slots */
 #endif
+#if FELUCCA_FLASH && SILLAGE_BLE
+/* (midi-expansion) Bluetooth's saved state (midi_ble.c mb_saved: this FM-1's address, BT MODE, the radio as left, the
+ * calibration copy, the pairing, the last device) after the settings in the same flash object, once it has any
+ * (MEL_BLE_MAGIC): the object is then SKS1 + 212 bytes. A firmware without it finds no SKS1 of its size there and
+ * starts with default settings (written back as plain SKS1 at its next change) */
+typedef struct { sks_t s; mel_ble_saved_t b; } sks_ble_t;
+static sks_ble_t persist_ble_w __attribute__((section(".pool")));
+#endif
 #if FELUCCA_FLASH
 static sks_t persist_saved;                     /* ((2.0) SKS1: what the flash holds, or would after a PER4 read) */
 static uint8_t persist_pending;                 /* 1 requested, 2 waiting after a flash error */
@@ -1658,7 +1666,13 @@ static uint32_t persist_retry_ms;
 static void persist_boot(void)                    /* before settings_init / panel_init */
 {
 #if FELUCCA_FLASH
-    union { persist_t per; sks_t sks; } p;         /* ((2.0) SKS1, or a PER4 of before) */
+    union {
+        persist_t per;
+        sks_t sks;
+#if SILLAGE_BLE
+        sks_ble_t ble;                             /* (midi-expansion) SKS1 + Bluetooth's state */
+#endif
+    } p;                                           /* ((2.0) SKS1, or a PER4 of before) */
     uint32_t f = irq_save();
 #if BOARD_SMK37
     flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());      /* the SMK-37's part (or the FM-1's): fm1_flash_map.h */
@@ -1687,6 +1701,14 @@ static void persist_boot(void)                    /* before settings_init / pane
     }
     {
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
+#if SILLAGE_BLE
+        memset(&mb_saved, 0, sizeof mb_saved);     /* (.pool: not cleared at reset) */
+        if (n == (int)sizeof p.ble && p.ble.s.magic == SKS_MAGIC) {
+            if (p.ble.b.magic == MEL_BLE_MAGIC)
+                mb_saved = p.ble.b;
+            n = (int)sizeof p.sks;
+        }
+#endif
         if (settings_import(&p, n)) {
             if (p.sks.magic != SKS_MAGIC)              /* (a PER4: as SKS1, written at the next change) */
                 memset(&p.sks, 0, sizeof p.sks);
@@ -1722,6 +1744,31 @@ static void settings_poll(void)
         return;
     p = persist_saved;
     settings_export(&p);
+#if SILLAGE_BLE
+    {   /* (midi-expansion) Bluetooth's state after the settings, once it has any; its revision taken with it (a change
+         * from the radio during the erase stays pending) */
+        uint32_t rev = mb_revision, ble = mb_saved.magic == MEL_BLE_MAGIC;
+        int rc;
+        if (!memcmp(&p, &persist_saved, sizeof p) && rev == mb_committed) {
+            persist_pending = 0;
+            return;
+        }
+        persist_ble_w.s = p;
+        mb_lock();
+        persist_ble_w.b = mb_saved;
+        mb_unlock();
+        rc = ble ? st_save(OBJ_SETTINGS, &persist_ble_w, sizeof persist_ble_w) : st_save(OBJ_SETTINGS, &p, sizeof p);
+        if (rc == 0) {
+            persist_saved = p;
+            mb_committed = rev;
+            persist_pending = 0;
+        } else {
+            persist_pending = 2;
+            persist_retry_ms = fm1_ms;
+        }
+        return;
+    }
+#endif
     if (!memcmp(&p, &persist_saved, sizeof p)) {
         persist_pending = 0;
         return;                                    /* unchanged: no erase cycle */

@@ -21,6 +21,7 @@
 #include <stdint.h>
 
 #define FELUCCA_WEB 1
+#define SILLAGE_BLE 0        /* (midi-expansion) no radio in the browser */
 /* Exercise the two-core voice budget in one browser audio thread. */
 #define C1_ON() 1
 #define C1_RUN(fn, arg) 0

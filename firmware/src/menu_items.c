@@ -33,19 +33,34 @@
 #define MI_UHOST_NAME
 #define MI_UHOST_TAB
 #endif
+/* (midi-expansion) MENU > MIDI's Bluetooth rows (SILLAGE_BLE, midi_ble.c, ble_sillage.c): BLUETOOTH (OFF / ON, and
+ * while on what the link does), BT MODE (CONNECT OUT / VISIBLE), BT DEVICE (the BLE-MIDI devices the scan finds: the
+ * scan runs while the cursor is on it or on BT CONNECT), BT CONNECT (OCT+: to the device chosen; connected: disconnect),
+ * BT FORGET (OCT+: the pairings and the last device). Without SILLAGE_BLE past MI_COUNT, as USB SERIAL's */
+#if SILLAGE_BLE
+#define MI_BLE_IN MI_BLE, MI_BLEMODE, MI_BLEDEV, MI_BLECON, MI_BLEFGT,
+#define MI_BLE_OUT
+#define MI_BLE_NAME "BLUETOOTH", "BT MODE", "BT DEVICE", "BT CONNECT", "BT FORGET",
+#define MI_BLE_TAB MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,
+#else
+#define MI_BLE_IN
+#define MI_BLE_OUT , MI_BLE, MI_BLEMODE, MI_BLEDEV, MI_BLECON, MI_BLEFGT
+#define MI_BLE_NAME
+#define MI_BLE_TAB
+#endif
 #if BOARD_SMK37
 /* (SMK-37 Pro, SMK37_UX.md) KEY VELOCITY in CONTROL (question 8); no LEDS row (button LEDs A: on or off only): MI_LEDS
  * past MI_COUNT, so its setting stays and no tab shows it */
 enum { MI_COLOR, MI_PHEAD, MI_LARGE, MI_ANIM, MI_SCROFF, MI_HINTS, MI_HOLD, MI_ACCEL, MI_BPMLOCK, MI_SCLLED, MI_PREVIEW,
        MI_RETURN, MI_KEEPS, MI_KVEL, MI_LOWCUT, MI_USB, MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TUNE, MI_CLOCK, MI_CLKOUT, MI_ROUTE,
        MI_AUTOCH, MI_TCH1, MI_TCH2, MI_TCH3, MI_TCH4, MI_TCH5, MI_TCH6, MI_TCH7, MI_TCH8, MI_NOTES, MI_CCOUT, MI_THRU, MI_REMOTE, MI_LEARN,
-       MI_LCLEAR, MI_UHOST_IN MI_SERIAL_IN MI_RESTORE, MI_CPU, MI_CLK, MI_PANEL, MI_RESET, MI_ABOUT, MI_COUNT, MI_LEDS MI_UHOST_OUT MI_SERIAL_OUT };
+       MI_LCLEAR, MI_UHOST_IN MI_BLE_IN MI_SERIAL_IN MI_RESTORE, MI_CPU, MI_CLK, MI_PANEL, MI_RESET, MI_ABOUT, MI_COUNT, MI_LEDS MI_UHOST_OUT MI_BLE_OUT MI_SERIAL_OUT };
 static const char *const KVEL_N[SMK_KV_N] = {"DYNAMIC", "SOFT", "HARD", "FIXED 64", "FIXED 100", "FIXED 127"};
 #else
 enum { MI_COLOR, MI_PHEAD, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_HINTS, MI_HOLD, MI_ACCEL, MI_BPMLOCK, MI_SCLLED,
        MI_PREVIEW, MI_RETURN, MI_KEEPS, MI_LOWCUT, MI_USB, MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TUNE, MI_CLOCK, MI_CLKOUT, MI_ROUTE,
        MI_AUTOCH, MI_TCH1, MI_TCH2, MI_TCH3, MI_TCH4, MI_TCH5, MI_TCH6, MI_TCH7, MI_TCH8, MI_NOTES, MI_CCOUT, MI_THRU, MI_REMOTE, MI_LEARN,
-       MI_LCLEAR, MI_UHOST_IN MI_SERIAL_IN MI_RESTORE, MI_CPU, MI_CLK, MI_PANEL, MI_RESET, MI_ABOUT, MI_COUNT MI_UHOST_OUT MI_SERIAL_OUT };
+       MI_LCLEAR, MI_UHOST_IN MI_BLE_IN MI_SERIAL_IN MI_RESTORE, MI_CPU, MI_CLK, MI_PANEL, MI_RESET, MI_ABOUT, MI_COUNT MI_UHOST_OUT MI_BLE_OUT MI_SERIAL_OUT };
 #endif   /* ((Skiff U4, A3) HINTS; RESET SETTINGS, a row with no value: its dialog) */   /* ((Skiff U3, R8, R2) CLOCK, MIDI IN, TUNE: the unit's, GLOBAL's and SYSTEM's before; CPU: read) */   /* (1.1: the metronome's rows in
                                                                                              * AUDIO; 1.2: RESTORE LAST in SYSTEM, SCALE LEDS
                                                                                              * in CONTROL) */
@@ -64,7 +79,7 @@ static const char *const MI_NAME[MI_COUNT] = {"PALETTE", "PLAYHEAD", "LARGE", "A
                                               "CLOCK", "CLOCK OUT", "MIDI IN", "AUTO CHANNEL",
                                               "T1 CHANNEL", "T2 CHANNEL", "T3 CHANNEL", "T4 CHANNEL", "T5 CHANNEL", "T6 CHANNEL", "T7 CHANNEL", "T8 CHANNEL",
                                               "NOTES OUT", "CC OUT", "THRU", "REMOTE", "MIDI LEARN", "LEARN CLEAR",
-                                              MI_UHOST_NAME MI_SERIAL_NAME "RESTORE LAST", "CPU", "CPU CLOCK", "CALIBRATION", "RESET SETTINGS",
+                                              MI_UHOST_NAME MI_BLE_NAME MI_SERIAL_NAME "RESTORE LAST", "CPU", "CPU CLOCK", "CALIBRATION", "RESET SETTINGS",
                                               "ABOUT"};
 /* 1.0.5: the MENU's tabs (ui_menu.c: ALGORITHM steps between them, PRESETS among one tab's rows; the editor gets a
  * row's tab after its MENU_DESC reply). A tab's rows follow each other in MI order (tests/ui_test.c checks it); the
@@ -101,6 +116,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                             /* (2.2) NOTES OUT, CC OUT, THRU, REMOTE */
     MTAB_MIDI, MTAB_MIDI,                                                   /* (1.3) MIDI LEARN, LEARN CLEAR */
     MI_UHOST_TAB                                                            /* (midi-expansion) USB HOST */
+    MI_BLE_TAB                                                              /* (midi-expansion) the Bluetooth rows */
     MI_SERIAL_TAB MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                    /* USB SERIAL, RESTORE LAST, (Skiff U3) CPU,
                                                                              * (Skiff) CPU CLOCK (SYSTEM's seven scroll) */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                                  /* CALIBRATION, (U4) RESET SETTINGS, ABOUT */
@@ -122,7 +138,10 @@ static uint32_t mtab_rows(uint32_t t)                  /* .. and how many it has
 }
 /* a row OCT+ acts on, with no value to step: CALIBRATION, RESET SETTINGS, ABOUT; (1.3) MIDI LEARN (on, the MENU closed;
  * midi_learn.c), LEARN CLEAR */
-static int menu_act(uint32_t row) { return row >= MI_VALUES || row == MI_LEARN || row == MI_LCLEAR; }
+static int menu_act(uint32_t row)
+{
+    return row >= MI_VALUES || row == MI_LEARN || row == MI_LCLEAR || row == MI_BLECON || row == MI_BLEFGT;
+}
 #define MI_TCH(row) ((row) >= MI_TCH1 && (row) <= MI_TCH8)   /* (1.3) T1..T6 CHANNEL: 0..15, seq.c trk_midi_ch */
 /* the two-valued rows: a bit of ui_prefs (PREF_REC: of ui_rec_prefs, ui.c PREF_SCALE_LEDS) and its names (bit clear =
  * the default, bit set). A step up (a knob right,
@@ -250,6 +269,94 @@ static uint32_t uh_sig(void)
            (uh.on ? fm1_usb_line() * 19u : 0u) + (uh.hub[0].addr != 0) * 23u + uh.tries * 29u + uh.why * 31u + uh.drops * 37u;
 }
 #endif
+#if SILLAGE_BLE
+/* (midi-expansion) Bluetooth for MENU > MIDI: the device chosen on BT DEVICE (not saved), BLUETOOTH's value */
+static uint8_t ble_sel;
+static int ble_quiet(void)                             /* the radio's start holds the interrupts: nothing may sound */
+{
+    uint32_t k, i;
+    if (mb.started)
+        return 1;
+    if (transport_busy())
+        return 0;
+    for (k = 0; k < NTRK; k++)
+        for (i = 0; i < NVOICE; i++)
+            if (trk[k].v[i].active)
+                return 0;
+#if FELUCCA_UAC
+    if (uac.alt)                                       /* (a computer's audio stream would stall) */
+        return 0;
+#endif
+    return 1;
+}
+/* the radio's first start, marked in .noinit around it: one that never returned (the watchdog's reset) leaves the mark,
+ * and the next power-on does not start the radio by itself (ble_sillage.c ble_main_poll: BT: LAST START FAILED), so a
+ * radio that hangs cannot make a boot loop of a saved BLUETOOTH ON */
+static uint32_t ble_start_mark __attribute__((section(".noinit")));
+#define BLE_START_MARK 0xB1E57A27u
+static int ble_set_marked(int on)
+{
+    int r;
+    if (!on || mb.started)
+        return mel_ble_set(on);
+    ble_start_mark = BLE_START_MARK;
+    r = mel_ble_set(on);
+    ble_start_mark = 0;
+    return r;
+}
+static void ble_power(uint32_t on)
+{
+    if (on && !ble_quiet()) {
+        ui_message("BT: STOP THE MUSIC FIRST");
+        return;
+    }
+    if (!ble_set_marked((int)on))
+        ui_message("BT: NO RADIO CALIBRATION");
+}
+static const char *ble_status(void)                    /* "PIN 000042" while a code is to be typed, else the link */
+{
+    static char b[24] __attribute__((section(".pool")));
+    uint32_t c = mel_ble_code(), i;
+    const char *s;
+    if (c != BLE_NO_PASSKEY) {
+        str_cpy(b, "PIN 000000", sizeof b);
+        for (i = 0; i < 6u; i++, c /= 10u)
+            b[9u - i] = (char)('0' + c % 10u);
+        return b;
+    }
+    if (mb.boot && !mb.on)
+        return "STARTING";
+    s = mel_ble_status();
+    if (s[0] == 'B' && s[1] == 'L' && s[2] == 'E' && s[3] == ' ')   /* ("BLE CONNECTED": the row says BLUETOOTH) */
+        s += 4;
+    return str_eq(s, "AVAILABLE") ? "ON" : s;
+}
+static const char *ble_dev_name(uint32_t v)            /* BT DEVICE: the device v of the scan's list */
+{
+    static char b[20] __attribute__((section(".pool")));
+    const struct ble_found *f;
+    if (!mb.on)
+        return "BLUETOOTH OFF";
+    if (mb_saved.flags & MB_VISIBLE)
+        return "(VISIBLE MODE)";
+    if (!mb.count)
+        return mb.scanning ? "SEARCHING" : "NONE FOUND";
+    f = &mb.found.e[mb.idx[v < mb.count ? v : 0u]];
+    if (f->name[0]) {
+        str_cpy(b, f->name, sizeof b);
+        for (v = 0; b[v]; v++)                         /* (the menu's fonts: capitals) */
+            if (b[v] >= 'a' && b[v] <= 'z')
+                b[v] = (char)(b[v] - 32);
+    } else {
+        static const char HX[] = "0123456789ABCDEF";
+        str_cpy(b, "DEVICE ", sizeof b);
+        b[7] = HX[f->addr[1] >> 4]; b[8] = HX[f->addr[1] & 15u];
+        b[9] = HX[f->addr[0] >> 4]; b[10] = HX[f->addr[0] & 15u];
+        b[11] = 0;
+    }
+    return b;
+}
+#endif
 static const menu_flag_t *menu_flag(uint32_t row)
 {
     uint32_t i;
@@ -266,7 +373,10 @@ static uint32_t menu_n(uint32_t row)
            row == MI_LOWCUT || row == MI_RETURN || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
            row == MI_HOLD ? 4u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) :
            row == MI_CLOCK ? NELEM(N_CLOCK) : row == MI_TUNE ? 101u : row == MI_CPU ? 1u + FELUCCA_CPU2 :
-           MI_TCH(row) ? 33u : row == MI_LEARN || row == MI_LCLEAR ? 1u :
+           MI_TCH(row) ? 33u : row == MI_LEARN || row == MI_LCLEAR || row == MI_BLECON || row == MI_BLEFGT ? 1u :
+#if SILLAGE_BLE
+           row == MI_BLEDEV ? (mb.count ? mb.count : 1u) :
+#endif
            row == MI_AUTOCH || row == MI_REMOTE ? 17u : row == MI_NOTES ? 3u :
 #if BOARD_SMK37
            row == MI_KVEL ? SMK_KV_N :
@@ -296,6 +406,11 @@ static uint32_t menu_get(uint32_t row)
     case MI_HINTS: return ui_hints_off != 0;
 #if SILLAGE_USB_HOST
     case MI_UHOST: return uh.want != 0;
+#endif
+#if SILLAGE_BLE
+    case MI_BLE: return mb.on || mb.boot;
+    case MI_BLEMODE: return (mb_saved.flags & MB_VISIBLE) != 0;
+    case MI_BLEDEV: return mb.count && ble_sel < mb.count ? ble_sel : 0u;
 #endif
     case MI_PREVIEW: return PREVIEW_SET ? 1u : 0u;
     case MI_RETURN: return ret_mode();
@@ -355,6 +470,13 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_HINTS: return v & 1u ? "OFF" : "ON";
 #if SILLAGE_USB_HOST
     case MI_UHOST: return v & 1u ? uh_status() : "OFF";
+#endif
+#if SILLAGE_BLE
+    case MI_BLE: return v & 1u ? ble_status() : "OFF";
+    case MI_BLEMODE: return v & 1u ? "VISIBLE" : "CONNECT OUT";
+    case MI_BLEDEV: return ble_dev_name(v);
+    case MI_BLECON: return ble_connected() || mb.attempt ? "DISCONNECT" : "";
+    case MI_BLEFGT: return "";
 #endif
     case MI_PREVIEW: return v & 1u ? "ON" : "OFF";
     case MI_RETURN: return RET_N[v % 3u];
@@ -438,6 +560,11 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_HINTS: ui_hints_off = (uint8_t)(v & 1u); ui.force = 1; break;
 #if SILLAGE_USB_HOST
     case MI_UHOST: uh.want = (uint8_t)(v & 1u); break;   /* (main loop: uh_task switches the port) */
+#endif
+#if SILLAGE_BLE
+    case MI_BLE: ble_power(v & 1u); break;             /* (the radio's start holds the interrupts: stopped only) */
+    case MI_BLEMODE: mel_ble_visible((int)(v & 1u)); break;
+    case MI_BLEDEV: ble_sel = (uint8_t)v; break;
 #endif
     case MI_PREVIEW:                                   /* ((Skiff 1.3) a bit of CPU2_BYTE) */
         CPU2_BYTE = (uint8_t)(v & 1u ? CPU2_BYTE | 2u : CPU2_BYTE & ~2u);

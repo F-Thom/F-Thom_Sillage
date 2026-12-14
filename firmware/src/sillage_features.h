@@ -43,6 +43,15 @@
 #define SILLAGE_USB_HOST 1       /* USB host: a class-compliant USB-MIDI device (through a powered hub) */
 #endif
 
+#ifndef SILLAGE_BLE
+#define SILLAGE_BLE 1            /* Bluetooth MIDI (Optimist's own stack, via melodee): connect out to a BLE-MIDI adapter or
+                                  * be found by a computer / phone; MENU > MIDI > BLUETOOTH */
+#endif
+#if BOARD_SMK37 && SILLAGE_BLE
+#undef SILLAGE_BLE
+#define SILLAGE_BLE 0                    /* (the SMK-37 Pro: no radio driver for it) */
+#endif
+
 /* ---- the build's name ---- */
 #ifndef SILLAGE_BUILD
 #define SILLAGE_BUILD "local build"   /* tools/build.py: "branch commit" (a "+": with changes not committed); MENU > ABOUT */

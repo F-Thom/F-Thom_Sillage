@@ -25,6 +25,10 @@ void fm1_timer5_irq(void)
     mo.now = t0;
     felucca_dbg.timer_irqs++;
     fm1_input_tick();
+#if SILLAGE_BLE
+    if (usb_due)
+        mo_ble(t0);                             /* (midi-expansion) Bluetooth MIDI OUT: the events due, as USB's */
+#endif
 #if BOARD_SMK37
     mo_trs(t0);                                 /* ((2.2) the TRS jack's MIDI OUT: the events due, as USB's) */
     smk_uart_tx_tick();                         /* (the TRS jack's MIDI OUT: a byte once the last has gone) */
@@ -63,6 +67,9 @@ void fm1_timer5_irq(void)
     }
     if (owed & 1u)
         usb_poll();
+#if SILLAGE_BLE
+    mel_ble_drain();                            /* (midi-expansion) Bluetooth MIDI IN into the input ring, never nested */
+#endif
 #if FELUCCA_UART
     if (owed & 2u)
         uart_midi_poll();
@@ -178,6 +185,9 @@ static void fm1_main(void)
     uint8_t c1_told = 0;                                /* (Skiff 1.3) CORE 2 FAILED said (and the setting cleared) */
 #endif
     persist_boot();
+#if SILLAGE_BLE
+    mel_ble_boot();                             /* (midi-expansion) its saved state (persist_boot read it); the radio waits */
+#endif
     bank_boot();                                        /* (Skiff) the pattern bank (bank.c) */
 #if FELUCCA_OTA
     if (flash_ok)
@@ -380,6 +390,9 @@ static void fm1_main(void)
         ui_input();
 #if BOARD_SMK37
         smk_ui_frame();                               /* the SMK-37's own controls (smk_ui.c) */
+#endif
+#if SILLAGE_BLE
+        ble_main_poll();                              /* (midi-expansion) Bluetooth: the radio, the scan, its saves */
 #endif
         settings_poll();                              /* queued settings save: only while stopped */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */

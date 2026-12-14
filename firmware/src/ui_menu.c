@@ -429,6 +429,9 @@ static void draw_menu(void)
 #if SILLAGE_USB_HOST
     sig += uh_sig() * 52711u;                           /* (midi-expansion) USB HOST's live status */
 #endif
+#if SILLAGE_BLE
+    sig += mel_ble_signature() * 7919u + mb.count * 104729u + mb.scanning * 15485863u + mb.on * 32452843u;
+#endif
     for (k = 0; k < MI_VALUES; k++)                     /* ((Skiff, after 1.3.1) every row's value, wherever it lives, so a
                                                          * step redraws it: the list of them by hand this replaces had
                                                          * missed STEP PREVIEW and SCREEN OFF) */
@@ -574,6 +577,23 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
                 ml_start();
         } else if (ui.menu_sel == MI_LCLEAR) {         /* ((1.3) every learned CC) */
             ui_message(ml_clear_all() ? "LEARN CLEARED" : "NOTHING LEARNED");
+#if SILLAGE_BLE
+        } else if (ui.menu_sel == MI_BLECON) {         /* (midi-expansion) to the device chosen; linked: end it */
+            if (ble_connected() || mb.attempt) {
+                mel_ble_disconnect();
+                ui_message("BT DISCONNECTED");
+            } else if (!mb.on)
+                ui_message("BLUETOOTH IS OFF");
+            else if (mb_saved.flags & MB_VISIBLE)
+                ui_message("BT MODE IS VISIBLE");
+            else if (!mb.count)
+                ui_message("NO DEVICE FOUND");
+            else
+                ui_message(mel_ble_connect(ble_sel < mb.count ? ble_sel : 0u) ? "BT CONNECTING" : "BT: TRY AGAIN");
+        } else if (ui.menu_sel == MI_BLEFGT) {         /* (midi-expansion) the pairings and the last device */
+            mel_ble_forget();
+            ui_message("BT PAIRINGS FORGOTTEN");
+#endif
         } else {                                       /* MI_ABOUT */
             ui.menu = 2;
             ui.menu_scroll = 0;
