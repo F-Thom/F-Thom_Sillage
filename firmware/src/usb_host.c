@@ -37,6 +37,8 @@ static void fm1_wdt_feed(void);                        /* (hal/fm1_sys.h; the em
 
 enum { S_DEVCTL = 15, S_TXTYPE = 24, S_TXINTERVAL = 25, S_RXTYPE = 26, S_RXINTERVAL = 27 };
 enum { UH_MSG_NONE, UH_MSG_ON, UH_MSG_OFF, UH_MSG_MIDI, UH_MSG_NOMIDI, UH_MSG_LOW, UH_MSG_LOST };
+/* (midi-expansion) the last attempt's result, for MENU > MIDI > USB HOST's live status (menu_items.c uh_status) */
+enum { UH_R_NONE, UH_R_LOW, UH_R_NOANSWER, UH_R_NOMIDI, UH_R_LOST };
 #define UH_FIRST_ADDR 1u
 #define UH_MAX_ERRORS 16u
 #define UH_HUB_LEVELS 2u                                /* the hub on the port, and one hub on its ports */
@@ -60,6 +62,7 @@ static struct {
     uint8_t hub_poll_level, hub_poll_port;
     uint8_t in_ep, out_mps, tx_count, tx_errors, line_idle;   /* tx_count: events in the packet sent */
     uint8_t msg;                                        /* one UH_MSG_* for main.c to show */
+    uint8_t result;                                     /* (midi-expansion) UH_R_*: why no device runs */
     volatile uint8_t errors;
     uint32_t t_ms, retry_ms;
     uint32_t tx_ms, hub_poll_ms;
@@ -371,6 +374,7 @@ static void uh_connect(void)
         if (!uh.tried)
             uh.msg = UH_MSG_LOW;                        /* said once per attach, as NO MIDI is */
         uh.tried = 1;
+        uh.result = UH_R_LOW;
         return;
     }
     /* A root port reset lasts >= 50 ms (USB 2.0 TDRSTR). Some hubs answer only after 400 ms of recovery, so a
@@ -389,10 +393,12 @@ static void uh_connect(void)
         uh_start_ep(&m);
         uh.msg = UH_MSG_MIDI;
         uh.tried = 0;
+        uh.result = UH_R_NONE;
     } else {
         if (!uh.tried)
             uh.msg = UH_MSG_NOMIDI;                     /* said once per attach */
         uh.tried = 1;
+        uh.result = uh.answered ? UH_R_NOMIDI : UH_R_NOANSWER;
     }
 }
 
@@ -406,6 +412,7 @@ static void uh_task(uint32_t now)
         uh_session_end();
         uh.fault = 0;
         uh.tried = 0;
+        uh.result = UH_R_NONE;
         if (uh.want) {
 #if FELUCCA_UAC
             uac_stream(0);                              /* no computer: the USB audio stops */
@@ -435,6 +442,7 @@ static void uh_task(uint32_t now)
         uh_host_up();
         uh.retry_ms = now + 500u;
         uh.msg = UH_MSG_LOST;
+        uh.result = UH_R_LOST;
         return;
     }
     if (uh.run)

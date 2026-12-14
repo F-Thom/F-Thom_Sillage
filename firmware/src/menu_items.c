@@ -177,6 +177,37 @@ static void usb_serial_apply(void)
     usb_cdc_switch(FELUCCA_CDC_DEFAULT && !(ui_prefs & PREF_SERIAL_OFF));   /* (a FELUCCA_CDC_DEFAULT=0 build: off) */
 #endif
 }
+#if SILLAGE_USB_HOST
+/* (midi-expansion) USB HOST's value while ON: where the host is, live (the menu redraws on a change: ui_menu.c uh_sig).
+ * NO DEVICE: nothing on the line (no hub, or a hub that does not show itself without 5 V from the FM-1); CONNECTING:
+ * something there, being asked; NO ANSWER: it never answered; NOT MIDI: it answered, no MIDI found (a hub alone: HUB,
+ * NO MIDI); READY and the packets sent so far (IN ONLY: the device has no MIDI OUT endpoint); LOST: it went away */
+static const char *uh_status(void)
+{
+    static char b[20] __attribute__((section(".pool")));
+    if (!uh.on)
+        return uh.want ? "STARTING" : "OFF";
+    if (uh.run) {
+        if (!uh.out_mps)
+            return "READY IN ONLY";
+        str_cpy(b, "READY ", sizeof b);
+        fmt_int(b + str_len(b), (int32_t)(uh.pkts_out % 100000u));
+        return b;
+    }
+    if (!fm1_usb_line())
+        return uh.result == UH_R_LOST ? "LOST" : "NO DEVICE";
+    if (!uh.tried)
+        return "CONNECTING";
+    return uh.result == UH_R_LOW ? "LOW SPEED" : uh.result == UH_R_NOANSWER ? "NO ANSWER" :
+           uh.hub[0].addr ? "HUB, NO MIDI" : "NOT MIDI";
+}
+/* what uh_status depends on, for the menu's redraw signature */
+static uint32_t uh_sig(void)
+{
+    return uh.want + uh.on * 3u + uh.run * 7u + uh.result * 11u + uh.tried * 13u + uh.pkts_out * 17u +
+           (uh.on ? fm1_usb_line() * 19u : 0u) + (uh.hub[0].addr != 0) * 23u;
+}
+#endif
 static const menu_flag_t *menu_flag(uint32_t row)
 {
     uint32_t i;
@@ -281,7 +312,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
 #endif
     case MI_HINTS: return v & 1u ? "OFF" : "ON";
 #if SILLAGE_USB_HOST
-    case MI_UHOST: return v & 1u ? "ON" : "OFF";
+    case MI_UHOST: return v & 1u ? uh_status() : "OFF";
 #endif
     case MI_PREVIEW: return v & 1u ? "ON" : "OFF";
     case MI_RETURN: return RET_N[v % 3u];
