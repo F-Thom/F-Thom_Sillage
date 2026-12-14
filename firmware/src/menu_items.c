@@ -222,7 +222,7 @@ static const char *uh_status(void)
                                                          * speed, 1 D-: low speed), "D" DEVCTL in hex */
         static const char HX[] = "0123456789ABCDEF";
         uint32_t n;
-        str_cpy(b, uh.result == UH_R_LOW ? "LOW SPD L" : "NO ANS L", sizeof b);
+        str_cpy(b, uh.result == UH_R_LOW ? "LOW L" : "ERR L", sizeof b);
         n = str_len(b);
         b[n++] = (char)('0' + (uh.dg_line & 3u));
         b[n++] = ' ';
