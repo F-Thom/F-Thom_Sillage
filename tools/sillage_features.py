@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""The fork's feature switches (firmware/src/sillage_features.h) for the factory samples.
+
+  sillage_features.py SRC_SAMPLES_H DST_SAMPLES_H      write DST from SRC without the samples switched off
+  sillage_features.py --show                           print the switches as this build sees them
+
+The factory samples are one IMA ADPCM array, SMP_DATA, in four groups: PIANO (SAMPLE's and GRAIN's sets, SLICE's
+PIANO source), SLICE's BREAK and FUNK loops, and DRUM's STUDIO kit. A group switched off leaves the array, the
+offsets of the groups after it move down, and what pointed at it is emptied: its zones get no samples (the code
+already takes a zone without samples as "missing": eng_sample.c smp_set_missing), SLICE's source has no length,
+SMP_STUDIO_COUNT is 0 (eng_drum.c: no STUDIO kit, as on the SMK-37). Every table keeps its size, so no index moves.
+
+A switch is read from sillage_features.h, unless the environment sets it (0 or 1), as tools/build.py does for -D."""
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FEATURES = ROOT / "firmware" / "src" / "sillage_features.h"
+
+
+def switches():
+    """{name: 0/1}: sillage_features.h's defaults, the environment's values over them"""
+    raw = dict(re.findall(r"^#define\s+((?:SILLAGE|FELUCCA)_\w+)\s+(\w+)", FEATURES.read_text(), re.M))
+    for k in raw:
+        if os.environ.get(k) in ("0", "1"):
+            raw[k] = os.environ[k]
+
+    def val(k, depth=0):
+        v = raw[k]
+        if v in raw and depth < 8:          # a default that follows another switch
+            return val(v, depth + 1)
+        return int(v, 0)
+    return {k: val(k) for k in raw}
+
+
+def strip_samples(src, dst, sw):
+    s = Path(src).read_text()
+    m = re.search(r"static const uint8_t SMP_DATA\[(\d+)\] = \{(.*?)\n\};", s, re.S)
+    data = [int(x) for x in re.findall(r"\d+", m.group(2))]
+    assert len(data) == int(m.group(1)), "SMP_DATA: length"
+    zm = re.search(r"static const smp_zone_t SMP_ZONES\[\] = \{\n(.*?)\n\};", s, re.S)
+    zlines = [ln for ln in zm.group(1).split("\n") if ln.strip().startswith("{")]
+    zones = [[int(x) for x in re.findall(r"-?\d+", ln)] for ln in zlines]
+    z0 = int(re.search(r"#define SMP_STUDIO_Z0 (\d+)u", s).group(1))
+    nst = int(re.search(r"#define SMP_STUDIO_COUNT (\d+)u", s).group(1))
+    slc = {n: int(re.search(r"#define SLC_%s_INIT \{\d+, \d+, \d+, \d+, \{\{(\d+)," % n, s).group(1))
+           for n in ("BREAK", "FUNK", "PIANO")}
+    # the groups by where they start (the PIANO zones start at the lowest offset; SLICE's PIANO is inside them)
+    start = {"PIANO": min(z[0] for z in zones[:z0]), "BREAK": slc["BREAK"], "FUNK": slc["FUNK"],
+             "STUDIO": min(z[0] for z in zones[z0:z0 + nst])}
+    order = sorted(start, key=start.get)
+    ends = {g: (start[order[i + 1]] if i + 1 < len(order) else len(data)) for i, g in enumerate(order)}
+    for i, z in enumerate(zones):           # every zone inside its group
+        g = "PIANO" if i < z0 else "STUDIO"
+        assert start[g] <= z[0] and z[0] + (z[1] + 1) // 2 <= ends[g], f"zone {i} outside {g}"
+    keep = {"PIANO": sw["SILLAGE_PIANO"], "BREAK": sw["FELUCCA_SLICE"], "FUNK": sw["FELUCCA_SLICE"],
+            "STUDIO": sw["SILLAGE_STUDIO_KIT"]}
+    new, shift = [], {}
+    for g in order:
+        if keep[g]:
+            shift[g] = len(new) - start[g]
+            new += data[start[g]:ends[g]]
+    out = s
+    # the array
+    body = ",\n".join("    " + ",".join(str(b) for b in new[i:i + 32]) for i in range(0, len(new), 32)) if new else "    0"
+    out = out.replace(m.group(0), "static const uint8_t SMP_DATA[%d] = {\n%s,\n};" % (max(len(new), 1), body))
+    # the zones
+    zl_new = []
+    for i, (ln, z) in enumerate(zip(zlines, zones)):
+        g = "PIANO" if i < z0 else "STUDIO"
+        if keep[g]:
+            zl_new.append(re.sub(r"\{(\d+),", lambda mm: "{%d," % (int(mm.group(1)) + shift[g]), ln, count=1))
+        else:
+            zl_new.append("    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},   /* (%s left out: sillage_features.h) */" % g)
+    out = out.replace(zm.group(1), "\n".join(zl_new))
+    if not keep["STUDIO"]:
+        out = re.sub(r"#define SMP_STUDIO_COUNT \d+u", "#define SMP_STUDIO_COUNT 0u   /* (left out: sillage_features.h) */", out)
+    # SLICE's sources: a macro over several lines, ending with '}}' at a line's end
+    for n, g in (("BREAK", "BREAK"), ("FUNK", "FUNK"), ("PIANO", "PIANO")):
+        mm = re.search(r"#define SLC_%s_INIT \{.*?\}\}\n" % n, out, re.S)
+        if keep[g]:
+            old = mm.group(0)
+            out = out.replace(old, re.sub(r"\{\{(\d+),", lambda k: "{{%d," % (int(k.group(1)) + shift[g]), old, count=1))
+        else:
+            out = out.replace(mm.group(0), "#define SLC_%s_INIT {0}   /* (left out: sillage_features.h) */\n" % n)
+    out = out.replace("/* generated by tools/gen_samples.py: IMA ADPCM sample sets */",
+                      "/* generated by tools/gen_samples.py: IMA ADPCM sample sets; then tools/sillage_features.py: "
+                      + ", ".join("%s %s" % (g, "kept" if keep[g] else "left out") for g in order) + " */", 1)
+    Path(dst).write_text(out)
+    return len(data), len(new), {g: ends[g] - start[g] for g in order}, keep
+
+
+def main():
+    sw = switches()
+    if sys.argv[1:] == ["--show"]:
+        for k, v in sw.items():
+            print(f"{k}={v}")
+        return 0
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    old, new, sizes, keep = strip_samples(sys.argv[1], sys.argv[2], sw)
+    print("samples: " + ", ".join(f"{g} {n} B {'kept' if keep[g] else 'out'}" for g, n in sizes.items())
+          + f"; SMP_DATA {old} -> {new} B")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

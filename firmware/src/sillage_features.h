@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The fork's feature switches (branch midi-expansion): one place to choose what is built in.
+ * 1 = built in, 0 = left out. Each can also be set for one build without editing this file, by putting the same
+ * name in the environment (e.g. SILLAGE_ENG_GRAIN=1 bash recompiler-fm1.sh): tools/build.py and web/emu/build.sh
+ * pass it on as -D, and tools/sillage_features.py (the factory samples) reads it the same way.
+ *
+ * A sound whose engine is left out keeps its place in stored projects and user presets (the engine numbers never
+ * move): it loads as a silent "-" sound, as SLICE does in upstream's FELUCCA_SLICE=0 builds.
+ *
+ * Included first by core.h, so the firmware, the emulator and the host tests all see the same choice. */
+#pragma once
+
+/* ---- factory samples (generated/felucca_samples.h, rewritten by tools/sillage_features.py) ---- */
+#ifndef SILLAGE_PIANO
+#define SILLAGE_PIANO 0          /* the factory PIANO (5 zones, 24.8 KB): SAMPLE's and GRAIN's factory sounds, SLICE's
+                                  * PIANO source. Without it those play nothing ("PIANO" missing) */
+#endif
+#ifndef SILLAGE_STUDIO_KIT
+#define SILLAGE_STUDIO_KIT 0     /* DRUM's sampled STUDIO kit (8 hits, 31.3 KB) and its preset STUDIO DRY.
+                                  * (The preset STUDIO KIT is a synthesised kit: it stays) */
+#endif
+
+/* ---- engines (engines.c: the engine numbers stay, a left-out one is a silent placeholder) ---- */
+#ifndef SILLAGE_ENG_SAMPLE
+#define SILLAGE_ENG_SAMPLE SILLAGE_PIANO   /* SAMPLE: without the PIANO only user samples (USR1-3) are left to it.
+                                            * The user-sample slots themselves stay (DRUM's USR kits use them) */
+#endif
+#ifndef SILLAGE_ENG_GRAIN
+#define SILLAGE_ENG_GRAIN SILLAGE_PIANO    /* GRAIN: every factory GRAIN sound plays the PIANO */
+#endif
+#ifndef SILLAGE_ENG_VOICE
+#define SILLAGE_ENG_VOICE 0      /* VOICE (eng_formant.c, the formant / vowel engine) */
+#endif
+#ifndef SILLAGE_ENG_DRUMX
+#define SILLAGE_ENG_DRUMX 0      /* DRUM-X (eng_drumx.c) and its kits */
+#endif
+#ifndef FELUCCA_SLICE
+#define FELUCCA_SLICE 0          /* SLICE (eng_slice.c, upstream's switch) and its BREAK and FUNK loops (22.4 KB) */
+#endif
+
+/* ---- MIDI ---- */
+#ifndef SILLAGE_USB_HOST
+#define SILLAGE_USB_HOST 1       /* USB host: a class-compliant USB-MIDI device (through a powered hub) */
+#endif

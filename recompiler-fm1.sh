@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 export JIELI_TOOLCHAIN JIELI_DOCKER=0 SILLAGE_SAMPLE_RATE=13230 FELUCCA_CDC=0 SILLAGE_UI_COMPACT=broad
 mkdir -p build/gen
 cp generated/*.h build/gen/
+python3 tools/sillage_features.py generated/felucca_samples.h build/gen/felucca_samples.h   # (the factory samples the switches keep: firmware/src/sillage_features.h)
 python3 - <<'PY'
 import os,sys
 sys.path.insert(0,'tools')

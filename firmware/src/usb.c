@@ -237,12 +237,18 @@ static uint32_t mset_ch(uint32_t v) { return v >= 1u && v <= 16u ? v : 0u; }   /
 
 /* queue an event (a USB-MIDI packet) due at TIMER4 tick due: 0 when the ring is full (nothing changed). The FM-1 with
  * no host: as sent (nobody hears it; what it pairs with stays exact) */
+#if SILLAGE_USB_HOST
+static int uh_out_ready(void);                         /* (usb_host.c) */
+#endif
 static int mo_put(uint32_t pkt, uint32_t due)
 {
     uint32_t used = mo_w - mo_r;
 #if BOARD_SMK37
     uint32_t ut = mo_w - mo.rt;
     used = !usb.config || ut > used ? ut : used;
+#elif SILLAGE_USB_HOST
+    if (!usb.config && !uh_out_ready())                /* (midi-expansion: or a USB-MIDI device on the host port) */
+        return 1;
 #else
     if (!usb.config)
         return 1;
@@ -1432,9 +1438,25 @@ static void uac_service(void)
 }
 #endif
 
+#ifndef SILLAGE_USB_HOST
+#define SILLAGE_USB_HOST 0                              /* (the update loader, the parser-only tests: never) */
+#endif
+#include "usb_host.c"                                   /* (midi-expansion) the port as a USB-MIDI host: MENU > MIDI > USB HOST */
+#if !SILLAGE_USB_HOST || defined(FELUCCA_LOADER)
+#define uh_on() 0
+#else
+#define uh_on() (uh.on)
+#endif
+
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
+#if SILLAGE_USB_HOST && !defined(FELUCCA_LOADER)
+    if (uh.run) {                                       /* a host: its MIDI endpoints, nothing of the device side */
+        uh_poll();
+        return;
+    }
+#endif
     if (!usb.up)
         return;
     if (fm1_usb_sof_take()) {                           /* SOF pending: NOT a reliable "host is there" */
@@ -1548,7 +1570,7 @@ static void usb_start(void)                             /* boot, or main-loop re
 static void usb_retry(uint32_t now_ms)
 {
     static uint32_t t;
-    if (usb.up || usb.detached || now_ms - t < 1000u)
+    if (usb.up || usb.detached || uh_on() || now_ms - t < 1000u)   /* (a host port: uh_task owns it) */
         return;
     t = now_ms;
     usb.retries++;

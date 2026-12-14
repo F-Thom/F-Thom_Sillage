@@ -28,9 +28,13 @@ static void *eng_part(const track_t *t);
  * shared state. A switch clears it after fading out the old engine. */
 typedef union {
     wt_part_t wavetable;
+#if SILLAGE_ENG_GRAIN
     gr_part_t grain;
+#endif
     drum_lane_t drum[DV_NLANE];
+#if SILLAGE_ENG_DRUMX
     drumx_lane_t drumx[DV_NLANE];
+#endif
     fm6_note_t fm6[FM6_POLY];
 #if FELUCCA_SLICE
     int16_t slice[SLC_NV][SLC_RB];   /* SLICE's reverse windows */
@@ -58,11 +62,23 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
     &ENG_PHASE,                  /* 2 */
     &ENG_FM4_GONE,                   /* 3 (ENGI_LOFI) */
+#if SILLAGE_ENG_SAMPLE
     &ENG_SAMPLE,                 /* 4 */
+#else
+    &ENG_FM4_GONE,               /* 4: SAMPLE left out (sillage_features.h) */
+#endif
+#if SILLAGE_ENG_VOICE
     &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
+#else
+    &ENG_FM4_GONE,               /* 5: VOICE left out (sillage_features.h) */
+#endif
     &ENG_TRIO,                   /* 6 */
     &ENG_FM4_GONE,                  /* 7 */
+#if SILLAGE_ENG_GRAIN
     &ENG_GRAIN,                  /* 8 */
+#else
+    &ENG_FM4_GONE,               /* 8: GRAIN left out (sillage_features.h) */
+#endif
     &ENG_FM4_GONE,               /* 9: PHYS retired; ID retained for migration */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ENG_FM4_GONE,                  /* 11 */
@@ -72,7 +88,11 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_FM4_GONE,               /* 13: reserved (FELUCCA_SLICE=0 builds without SLICE: never offered, eng_ok) */
 #endif
+#if SILLAGE_ENG_DRUMX
     &ENG_DRUMX,                  /* 14 (ENGI_DRUMX, Skiff) */
+#else
+    &ENG_FM4_GONE,               /* 14: DRUM-X left out (sillage_features.h) */
+#endif
     &ENG_WAVETABLE,              /* 15: appended */
 };
 
@@ -127,32 +147,49 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
         return slc_get(si) ? 0 : N_SLC_SRC[si];
     }
 #endif
-    if (e != &ENG_SAMPLE && e != &ENG_GRAIN)
+    if (!(SILLAGE_ENG_SAMPLE && t->eng_req % NENGINES == ENGI_SAMPLE) &&
+        !(SILLAGE_ENG_GRAIN && t->eng_req % NENGINES == ENGI_GRAIN))
         return 0;
-    *code = (e == &ENG_GRAIN ? 32u : 1u) + si % 32u;
+    (void)e;
+    *code = (t->eng_req % NENGINES == ENGI_GRAIN ? 32u : 1u) + si % 32u;
     return smp_set_missing(si) ? SMP_ALL_NAMES[si] : 0;
 }
 
 /* the order the engines are shown in (PRESETS browsing and its ENG knob, the EDIT layer's keys, the editor's list):
  * engine indices, never DIGITAL's reserved 1 (with FELUCCA_FM4 it follows FM6). The indices stay as they are (the
  * stores and the protocol hold them); only this table orders them */
-static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
+static const uint8_t ENGINE_ORDER[] = {
     0,                           /* ANALOG */
     12,                          /* FM6 */
 #if FELUCCA_FM4
     1,                           /* DIGITAL */
 #endif
-    2, 4, 5, 6, 8,               /* PHASE SAMPLE VOICE TRIO GRAIN */
+    2,                           /* PHASE */
+#if SILLAGE_ENG_SAMPLE
+    4,                           /* SAMPLE */
+#endif
+#if SILLAGE_ENG_VOICE
+    5,                           /* VOICE */
+#endif
+    6,                           /* TRIO */
+#if SILLAGE_ENG_GRAIN
+    8,                           /* GRAIN */
+#endif
 #if FELUCCA_SLICE
     13,                          /* SLICE */
 #endif
     ENGI_WAVETABLE,
     10,                          /* DRUM */
+#if SILLAGE_ENG_DRUMX
     14,                          /* DRUM-X */
+#endif
 };
+_Static_assert(sizeof ENGINE_ORDER == NENG_SHOWN, "ENGINE_ORDER and NENG_SHOWN disagree (sillage_features.h)");
 
 /* eng_ok is for stored sounds and the protocol; eng_pickable is for browsing new factory sounds. */
-static int eng_ok(uint32_t e) { return e < NENGINES && !eng_retired(e) && (FELUCCA_FM4 || e != ENGI_DIGITAL) && (FELUCCA_SLICE || e != ENGI_SLICE); }
+static int eng_ok(uint32_t e) { return e < NENGINES && !eng_retired(e) && (FELUCCA_FM4 || e != ENGI_DIGITAL) && (FELUCCA_SLICE || e != ENGI_SLICE) &&
+                                     (SILLAGE_ENG_SAMPLE || e != ENGI_SAMPLE) && (SILLAGE_ENG_VOICE || e != ENGI_VOICE) &&
+                                     (SILLAGE_ENG_GRAIN || e != ENGI_GRAIN) && (SILLAGE_ENG_DRUMX || e != ENGI_DRUMX); }
 static int eng_pickable(uint32_t e) { return eng_ok(e); }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
@@ -186,6 +223,6 @@ static uint32_t eng_step_for(uint32_t k, uint32_t e, int32_t dir)   /* eng_step 
 
 /* the parts at power-on (engine, preset; the sequencers empty): bass, pad, lead, drums, (phase 6) a sample sound
  * and a second kit: ANALOG ACID, FM6 PAD, ANALOG SAW LEAD, DRUM KIT, PIANO, DRUM KIT */
-static const uint8_t TRK_DEF[NPART][2] = {{0, 4}, {ENGI_FM6, 4}, {0, 0}, {ENGI_DRUM, 0}, {ENGI_SAMPLE, 0}, {ENGI_DRUM, 0},
+static const uint8_t TRK_DEF[NPART][2] = {{0, 4}, {ENGI_FM6, 4}, {0, 0}, {ENGI_DRUM, 0}, {SILLAGE_ENG_SAMPLE ? ENGI_SAMPLE : 2u, 0}, {ENGI_DRUM, 0},
                                        {0, 0}, {0, 0}};
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }

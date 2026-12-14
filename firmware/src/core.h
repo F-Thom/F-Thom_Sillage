@@ -6,6 +6,7 @@
  * engine (General MIDI map) on any part; the SAMPLE engine's PERC set is retired (drum_from_perc).
  * Sections: sizes, parameters, voices and engines, tracks and the song, system. */
 #include <stdint.h>
+#include "sillage_features.h"     /* the fork's feature switches (midi-expansion): engines, samples, USB host */
 
 /* ------------------------------------------------------------ sizes --- */
 #define NVOICE 16                /* voices per part ((2.5) 16: a chord's tails and the next chord, 8 before); the budget
@@ -66,7 +67,8 @@ _Static_assert(NTRK <= 8 && NPART <= VOICES_1CORE && VOICES_2CORE <= NVOICE * NP
 #define ENGI_WAVETABLE 15u /* appended: existing engine IDs unchanged */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_SLICE 13u           /* reserved without FELUCCA_SLICE, as DIGITAL is without FELUCCA_FM4 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - 4u) /* PHYS, LOFI, WHEEL and NOISE retired */
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - !SILLAGE_ENG_SAMPLE - !SILLAGE_ENG_GRAIN - \
+                    !SILLAGE_ENG_VOICE - !SILLAGE_ENG_DRUMX - 4u) /* PHYS, LOFI, WHEEL and NOISE retired */
                                                                /* the engines one can pick: PRESETS, the EDIT layer,
                                                 * the editor, in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
@@ -284,6 +286,7 @@ static int drum_from_phys(uint32_t engine, int16_t *e)
  * ENGI_DRUM now); projects (project.c proj_perc), user presets (upreset.c up_migrate), factory preset 4 and
  * favourites (ui.c, settings_persist.c). Idempotent */
 #define ENGI_SAMPLE 4u
+#define ENGI_VOICE 5u            /* VOICE (eng_formant.c) */
 #define SMP_SET_PERC 4u
 #define DRUM_KIT_E {0, 64, 70, 64, 64, 100, 0, 0}   /* {KIT STD, TUNE, TONE, DECY, SNAP, ACC, KICK PUNCH, DRV} */
 static int drum_from_perc(uint32_t engine, int16_t *e)

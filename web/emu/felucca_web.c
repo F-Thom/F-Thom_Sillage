@@ -199,6 +199,7 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
 #include "../../firmware/src/bank.c"           /* (Skiff: the patterns; phase 5: a project names them) */
+#include "../../firmware/src/chain_simple.c"   /* (Sillage 3.8) A-B-C-D parts, as firmware/src/felucca.c */
 
 /* ------------------------------------------------- main.c and its HAL --- */
 #if FELUCCA_CPU2
@@ -248,6 +249,8 @@ static void cdc_task(void) {}
 #define usb_start() ((void)0)
 #define usb_retry(ms) ((void)(ms))
 #define usb_detach() ((void)0)
+#define uh_task(ms) ((void)(ms))                 /* (midi-expansion) no USB port to host here */
+#define uh_tx_nested() ((void)0)
 #define ep1_tx() ((void)0)                       /* ((2.2) MIDI OUT's sender, nested in the render) */
 #include "../../firmware/src/master.c"
 #include "../../firmware/src/main.c"
@@ -256,6 +259,8 @@ static void cdc_task(void) {}
 #undef usb_start
 #undef usb_retry
 #undef usb_detach
+#undef uh_task
+#undef uh_tx_nested
 
 /* --------------------------------------------------------- the device --- */
 static uint32_t web_booted, web_boot_ms, web_last_frame;

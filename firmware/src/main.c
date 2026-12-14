@@ -54,6 +54,10 @@ void fm1_timer5_irq(void)
 #endif
         if (usb_due && usb.up && usb.config)
             ep1_tx();                           /* ((2.2) MIDI OUT as its audio plays, the render or not) */
+#if SILLAGE_USB_HOST
+        if (usb_due)
+            uh_tx_nested();                     /* (midi-expansion) .. and to a USB-MIDI device on the host port */
+#endif
         t5_nested_ticks += fm1_ticks() - t0;
         return;
     }
@@ -66,6 +70,21 @@ void fm1_timer5_irq(void)
     owed = 0;
 }
 extern void isr_timer5(void);
+
+#if SILLAGE_USB_HOST
+/* (midi-expansion) what the USB host (usb_host.c uh_task) has to say, on the screen's message line */
+static void uh_say(void)
+{
+    static const char *const MSG[] = {"", "ON: CONNECT A HUB", "OFF", "MIDI DEVICE READY", "NOT A MIDI DEVICE",
+                                      "LOW SPEED: NOT USABLE", "DEVICE LOST"};
+    uint32_t m = uh.msg;
+    if (!m)
+        return;
+    uh.msg = UH_MSG_NONE;
+    if (m < NELEM(MSG))
+        ui_say("USB HOST", MSG[m]);
+}
+#endif
 
 static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 kHz */
 {
@@ -270,6 +289,10 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
+#if SILLAGE_USB_HOST
+        uh_task(fm1_ms);                                /* (midi-expansion) before usb_retry: a host port is not retried */
+        uh_say();                                       /* as a device; what it has to say */
+#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
