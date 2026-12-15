@@ -41,7 +41,9 @@ static struct {
     uint16_t svc_s, svc_e, val, end, cccd, next;   /* the service, the value, the characteristic's end, its CCCD, the
                                                 * next handle to look from */
 } bgc;
+#if SILLAGE_BLE_DIAG
 static uint32_t gc_ntf_n;                      /* (Sillage midi-expansion) notifications / indications received */
+#endif
 
 static void gc_send(void)
 {
@@ -289,7 +291,9 @@ BLE_API int ble_gattc_rx(const uint8_t *p, uint16_t n)
             BLE_DG(ble_dgc.gc_ind_rx++);
         } else
             BLE_DG(ble_dgc.gc_ntf_rx++);
+#if SILLAGE_BLE_DIAG
         gc_ntf_n++;                            /* (Sillage midi-expansion: MENU > MIDI > BLUETOOTH's I) */
+#endif
         if (n >= 3u && bgc.st == G_READY && ble_rd16(p + 1) == bgc.val)
             ble_att_midi_packet(p + 3, (uint16_t)(n - 3u));
         return 1;

@@ -19,6 +19,7 @@ The FM-1 has too little memory for everything at once, so the default build leav
 |---|---|---|
 | `SILLAGE_USB_HOST` | 1 | USB-MIDI host |
 | `SILLAGE_BLE` | 1 | Bluetooth MIDI (about 54 KB of flash and 3.5 KB of RAM; not on the SMK-37 Pro) |
+| `SILLAGE_BLE_DIAG` | 0 | MIDI counters on the BLUETOOTH row (N queued, W sent, I received, M MIDI in), for hardware tests |
 | `SILLAGE_PIANO` | 0 | the factory PIANO samples |
 | `SILLAGE_STUDIO_KIT` | 0 | DRUM's sampled STUDIO kit |
 | `SILLAGE_ENG_SAMPLE` | follows `SILLAGE_PIANO` | the SAMPLE engine |
@@ -34,7 +35,6 @@ A sound whose engine is left out keeps its place in projects and presets and pla
 ## Known limitations
 
 - Once Bluetooth has saved its state, installing a firmware without Bluetooth resets the settings once.
-- The BLUETOOTH row shows diagnostic counters (N queued, W sent, I received, M MIDI in).
 
 ---
 

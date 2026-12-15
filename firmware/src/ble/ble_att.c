@@ -426,7 +426,9 @@ BLE_API void ble_att_rx(const uint8_t *p, uint16_t n)
 }
 
 /* the queued MIDI events as notifications, at most BLE_MIDI_PER_EVENT a connection event */
+#if SILLAGE_BLE_DIAG
 static uint32_t ble_midi_wr_n;                  /* (Sillage midi-expansion) MIDI packets sent */
+#endif
 static void att_midi_out(void)
 {
     uint32_t pkt, t, k;
@@ -461,7 +463,9 @@ static void att_midi_out(void)
         batt.buf[0] = op;                       /* Handle Value Notification / Write Command */
         ble_wr16(batt.buf + 1, h);
         att_send((uint16_t)(3u + len));
+#if SILLAGE_BLE_DIAG
         ble_midi_wr_n++;                        /* (Sillage midi-expansion: MENU > MIDI > BLUETOOTH's W) */
+#endif
 #if BLE_CENTRAL
         BLE_DG(ble_dgc.gc_wcmd_tx += op == 0x52);
 #endif

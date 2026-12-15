@@ -51,6 +51,11 @@
 #undef SILLAGE_BLE
 #define SILLAGE_BLE 0                    /* (the SMK-37 Pro: no radio driver for it) */
 #endif
+#ifndef SILLAGE_BLE_DIAG
+#define SILLAGE_BLE_DIAG 0       /* with SILLAGE_BLE: MENU > MIDI > BLUETOOTH shows MIDI counters once connected (N queued,
+                                  * W sent, I received, M MIDI in) and LINK Gn during the MIDI service's discovery,
+                                  * instead of the plain status. For hardware tests */
+#endif
 
 /* ---- the build's name ---- */
 #ifndef SILLAGE_BUILD

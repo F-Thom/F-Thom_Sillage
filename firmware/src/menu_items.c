@@ -326,6 +326,7 @@ static const char *ble_status(void)                    /* "PIN 000042" while a c
     }
     if (mb.boot && !mb.on)
         return "STARTING";
+#if SILLAGE_BLE_DIAG
     if (mb.ready) {                                    /* (hardware test) N queued, W radio writes, I packets in, M MIDI in */
         static const char tag[4] = {'N', 'W', 'I', 'M'};
         uint32_t v[4], k, n = 0;
@@ -347,6 +348,7 @@ static const char *ble_status(void)                    /* "PIN 000042" while a c
         b[6] = (char)('0' + bgc.st % 10u);
         return b;
     }
+#endif
     s = mel_ble_status();
     if (s[0] == 'B' && s[1] == 'L' && s[2] == 'E' && s[3] == ' ')   /* ("BLE CONNECTED": the row says BLUETOOTH) */
         s += 4;
