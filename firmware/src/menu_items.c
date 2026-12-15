@@ -394,9 +394,9 @@ static uint32_t menu_n(uint32_t row)
            row == MI_LOWCUT || row == MI_RETURN || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
            row == MI_HOLD ? 4u : row == MI_LEDS ? LEDS_COUNT : row == MI_SCROFF ? NELEM(SCROFF_N) :
            row == MI_CLOCK ? NELEM(N_CLOCK) : row == MI_TUNE ? 101u : row == MI_CPU ? 1u + FELUCCA_CPU2 :
-           MI_TCH(row) ? 33u : row == MI_LEARN || row == MI_LCLEAR || row == MI_BLECON || row == MI_BLEFGT ? 1u :
+           MI_TCH(row) ? 33u : row == MI_LEARN || row == MI_LCLEAR ? 1u :
 #if SILLAGE_BLE
-           row == MI_BLEDEV ? (mb.count ? mb.count : 1u) :
+           row == MI_BLECON || row == MI_BLEFGT ? 1u : row == MI_BLEDEV ? (mb.count ? mb.count : 1u) :
 #endif
            row == MI_AUTOCH || row == MI_REMOTE ? 17u : row == MI_NOTES ? 3u :
 #if BOARD_SMK37

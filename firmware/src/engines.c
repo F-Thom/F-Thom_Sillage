@@ -96,6 +96,19 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_WAVETABLE,              /* 15: appended */
 };
 
+/* (midi-expansion) "is this engine SAMPLE / GRAIN": the original pointer tests while the engine is built in (the same
+ * code, so the same size, as upstream), never true while it is left out (sillage_features.h) */
+#if SILLAGE_ENG_SAMPLE
+#define ENG_IS_SAMPLE(e) ((e) == &ENG_SAMPLE)
+#else
+#define ENG_IS_SAMPLE(e) ((void)(e), 0)
+#endif
+#if SILLAGE_ENG_GRAIN
+#define ENG_IS_GRAIN(e) ((e) == &ENG_GRAIN)
+#else
+#define ENG_IS_GRAIN(e) ((void)(e), 0)
+#endif
+
 /* Legacy factory sample IDs retain a deterministic analog replacement. */
 static uint32_t sample_va_preset(uint32_t pi){
  static const uint16_t map[]={255,255,98,99,255,255,255,1579,1580,255,255,1581,255,1582,1583,255,255,1584,1585,255,1586,255,1587,1588,255,255,1589,1590,255,1591,1592};
@@ -147,11 +160,9 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
         return slc_get(si) ? 0 : N_SLC_SRC[si];
     }
 #endif
-    if (!(SILLAGE_ENG_SAMPLE && t->eng_req % NENGINES == ENGI_SAMPLE) &&
-        !(SILLAGE_ENG_GRAIN && t->eng_req % NENGINES == ENGI_GRAIN))
+    if (!ENG_IS_SAMPLE(e) && !ENG_IS_GRAIN(e))
         return 0;
-    (void)e;
-    *code = (t->eng_req % NENGINES == ENGI_GRAIN ? 32u : 1u) + si % 32u;
+    *code = (ENG_IS_GRAIN(e) ? 32u : 1u) + si % 32u;
     return smp_set_missing(si) ? SMP_ALL_NAMES[si] : 0;
 }
 

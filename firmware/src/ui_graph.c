@@ -1761,7 +1761,7 @@ static uint32_t graph_signature(void)
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
     if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6)   /* the patch (PAT's algorithm, levels, FB) */
         h ^= (fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u;
-    if (pg->scope == SC_ENGINE && (SILLAGE_ENG_SAMPLE && t->eng_req % NENGINES == ENGI_SAMPLE)) h ^= sample_wave.pos * 13u + sample_wave.key;
+    if (pg->scope == SC_ENGINE && ENG_IS_SAMPLE(ENGINES[t->eng_req % NENGINES])) h ^= sample_wave.pos * 13u + sample_wave.key;
     if (pg->graph == GR_STEPS || step_page(pg->graph) || pg->graph == GR_FEEL) {
         if(pg->graph==GR_STEPS && ((chain_simple_mask>>trk_index(t))&1u))h^=bank_gen()*16777619u+(lists.cur[trk_index(t)]+1u)*40503u;
         uint32_t ph = song.playing ? t->seq_idx : 0xFFFFu;
@@ -2827,7 +2827,7 @@ static void draw_graph(void)
         draw_tracks();
         return;
     }
-    if (!ui.home && (pg->scope == SC_ENGINE || pg->graph == GR_SMIX) && (SILLAGE_ENG_SAMPLE && t->eng_req % NENGINES == ENGI_SAMPLE))
+    if (!ui.home && (pg->scope == SC_ENGINE || pg->graph == GR_SMIX) && ENG_IS_SAMPLE(ENGINES[t->eng_req % NENGINES]))
         sample_wave_tick(t);
     sig = fr.on ? steps_hash(t) + (uint32_t)t->p[P_SLEN] * 7u + (song.playing ? t->seq_idx + 1u : 0u) * 977u + 0xF7EEu
                 : graph_signature() + (ui.take_t ? take_box.gen * 2654435761u + 0x7A6Bu : 0u);   /* (Skiff: the TAKE box) */
@@ -3060,7 +3060,7 @@ static void draw_graph(void)
             break;
 #endif
         default:
-            if ((pg->scope == SC_ENGINE || pg->graph == GR_SMIX) && (SILLAGE_ENG_SAMPLE && t->eng_req % NENGINES == ENGI_SAMPLE) &&
+            if ((pg->scope == SC_ENGINE || pg->graph == GR_SMIX) && ENG_IS_SAMPLE(ENGINES[t->eng_req % NENGINES]) &&
                      sample_wave.ready) graph_sample(c);   /* ((#21) SAMPLES: the sample's) */
             else if (pg->scope == SC_ENGINE && t->eng_req % NENGINES == ENGI_FM6) graph_fm6(t, c);   /* EDIT 1 and 2 */
             else if (analog_page(pg, t)) {           /* (Skiff U5) ANALOG's OSC and FLT */
