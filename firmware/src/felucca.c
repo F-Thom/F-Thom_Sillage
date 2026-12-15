@@ -119,6 +119,12 @@ static inline __attribute__((always_inline)) void *audio_far(void *p) { void *vo
 
 /* ------------------------------------------------- MIDI, sequencer --- */
 #include "usb.c"
+#if SILLAGE_BLE && !defined(FELUCCA_LOADER)
+#define MIDI_TIME_NOW() fm1_ticks()
+#define MIDI_TICKS_PER_MS (1000u * FM1_TICKS_PER_US)
+#include "midi_ble.h"                   /* (midi-expansion) Bluetooth MIDI: Optimist's stack, melodee's adapter */
+#include "midi_ble.c"
+#endif
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif
@@ -144,6 +150,9 @@ static inline __attribute__((always_inline)) void *audio_far(void *p) { void *vo
 #endif
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
+#if SILLAGE_BLE && !defined(FELUCCA_LOADER)
+#include "ble_sillage.c"                /* (midi-expansion) Bluetooth MIDI's glue: radio start, main loop */
+#endif
 #include "bank.c"                /* Skiff: the pattern bank (SAVE > PATTERNS) */
 #include "chain_simple.c" /* local 256-step parts UI and persistence */
 #if FELUCCA_OTA

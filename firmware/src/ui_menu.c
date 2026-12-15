@@ -132,7 +132,7 @@ static int32_t menu_document(int32_t y, int draw)
     uint32_t i;
     if (draw) {
         cv_text(6, y + 2, &AF_L, "SKIFF", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Groovebox on Felucca", T_TEXT);
+        cv_text(6, y + 38, &AF_S, SILLAGE_BUILD, T_TEXT);   /* (midi-expansion) which build: branch and commit */
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
         {   /* (Skiff) the core clock now, from the PLL (hal/fm1_clk.h; MENU > SYSTEM > CPU CLOCK) */
@@ -426,6 +426,12 @@ static void draw_menu(void)
            * rows stayed as drawn until the cursor moved); ((1.3) LEARN's count and state; CPU's STOP / RESTART) */
           song.cpu_q8 * 100u / 256u * 12289u + ml_count() * 2741u + ui.ml.on * 3463u +
           (uint32_t)transport_busy() * 40503u;
+#if SILLAGE_USB_HOST
+    sig += uh_sig() * 52711u;                           /* (midi-expansion) USB HOST's live status */
+#endif
+#if SILLAGE_BLE
+    sig += mel_ble_signature() * 7919u + mb.count * 104729u + mb.scanning * 15485863u + mb.on * 32452843u;
+#endif
     for (k = 0; k < MI_VALUES; k++)                     /* ((Skiff, after 1.3.1) every row's value, wherever it lives, so a
                                                          * step redraws it: the list of them by hand this replaces had
                                                          * missed STEP PREVIEW and SCREEN OFF) */
@@ -571,6 +577,23 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
                 ml_start();
         } else if (ui.menu_sel == MI_LCLEAR) {         /* ((1.3) every learned CC) */
             ui_message(ml_clear_all() ? "LEARN CLEARED" : "NOTHING LEARNED");
+#if SILLAGE_BLE
+        } else if (ui.menu_sel == MI_BLECON) {         /* (midi-expansion) to the device chosen; linked: end it */
+            if (ble_connected() || mb.attempt) {
+                mel_ble_disconnect();
+                ui_message("BT DISCONNECTED");
+            } else if (!mb.on)
+                ui_message("BLUETOOTH IS OFF");
+            else if (mb_saved.flags & MB_VISIBLE)
+                ui_message("BT MODE IS VISIBLE");
+            else if (!mb.count)
+                ui_message("NO DEVICE FOUND");
+            else
+                ui_message(mel_ble_connect(ble_sel < mb.count ? ble_sel : 0u) ? "BT CONNECTING" : "BT: TRY AGAIN");
+        } else if (ui.menu_sel == MI_BLEFGT) {         /* (midi-expansion) the pairings and the last device */
+            mel_ble_forget();
+            ui_message("BT PAIRINGS FORGOTTEN");
+#endif
         } else {                                       /* MI_ABOUT */
             ui.menu = 2;
             ui.menu_scroll = 0;

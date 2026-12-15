@@ -25,6 +25,10 @@ void fm1_timer5_irq(void)
     mo.now = t0;
     felucca_dbg.timer_irqs++;
     fm1_input_tick();
+#if SILLAGE_BLE
+    if (usb_due)
+        mo_ble(t0);                             /* (midi-expansion) Bluetooth MIDI OUT: the events due, as USB's */
+#endif
 #if BOARD_SMK37
     mo_trs(t0);                                 /* ((2.2) the TRS jack's MIDI OUT: the events due, as USB's) */
     smk_uart_tx_tick();                         /* (the TRS jack's MIDI OUT: a byte once the last has gone) */
@@ -54,11 +58,18 @@ void fm1_timer5_irq(void)
 #endif
         if (usb_due && usb.up && usb.config)
             ep1_tx();                           /* ((2.2) MIDI OUT as its audio plays, the render or not) */
+#if SILLAGE_USB_HOST
+        if (usb_due)
+            uh_tx_nested();                     /* (midi-expansion) .. and to a USB-MIDI device on the host port */
+#endif
         t5_nested_ticks += fm1_ticks() - t0;
         return;
     }
     if (owed & 1u)
         usb_poll();
+#if SILLAGE_BLE
+    mel_ble_drain();                            /* (midi-expansion) Bluetooth MIDI IN into the input ring, never nested */
+#endif
 #if FELUCCA_UART
     if (owed & 2u)
         uart_midi_poll();
@@ -66,6 +77,21 @@ void fm1_timer5_irq(void)
     owed = 0;
 }
 extern void isr_timer5(void);
+
+#if SILLAGE_USB_HOST
+/* (midi-expansion) what the USB host (usb_host.c uh_task) has to say, on the screen's message line */
+static void uh_say(void)
+{
+    static const char *const MSG[] = {"", "ON: CONNECT A HUB", "OFF", "MIDI DEVICE READY", "NOT A MIDI DEVICE",
+                                      "LOW SPEED: NO ANSWER", "DEVICE LOST"};
+    uint32_t m = uh.msg;
+    if (!m)
+        return;
+    uh.msg = UH_MSG_NONE;
+    if (m < NELEM(MSG))
+        ui_say("USB HOST", MSG[m]);
+}
+#endif
 
 static void timer5_start(void)                 /* OSC /4 = 6 MHz, PRD 600 -> 10 kHz */
 {
@@ -159,6 +185,9 @@ static void fm1_main(void)
     uint8_t c1_told = 0;                                /* (Skiff 1.3) CORE 2 FAILED said (and the setting cleared) */
 #endif
     persist_boot();
+#if SILLAGE_BLE
+    mel_ble_boot();                             /* (midi-expansion) its saved state (persist_boot read it); the radio waits */
+#endif
     bank_boot();                                        /* (Skiff) the pattern bank (bank.c) */
 #if FELUCCA_OTA
     if (flash_ok)
@@ -270,6 +299,10 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
+#if SILLAGE_USB_HOST
+        uh_task(fm1_ms);                                /* (midi-expansion) before usb_retry: a host port is not retried */
+        uh_say();                                       /* as a device; what it has to say */
+#endif
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
             bootguard.pending = 0;
@@ -357,6 +390,9 @@ static void fm1_main(void)
         ui_input();
 #if BOARD_SMK37
         smk_ui_frame();                               /* the SMK-37's own controls (smk_ui.c) */
+#endif
+#if SILLAGE_BLE
+        ble_main_poll();                              /* (midi-expansion) Bluetooth: the radio, the scan, its saves */
 #endif
         settings_poll();                              /* queued settings save: only while stopped */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */

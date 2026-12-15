@@ -221,6 +221,9 @@ static struct {
 #if BOARD_SMK37
     volatile uint32_t rt;        /* the TRS jack's read index */
 #endif
+#if SILLAGE_BLE
+    volatile uint32_t rb;        /* (midi-expansion) Bluetooth MIDI's read index (mo_ble) */
+#endif
     uint8_t wait;                /* polls the last packet has waited for the host */
 } mo __attribute__((section(".bss.mo")));
 
@@ -237,6 +240,14 @@ static uint32_t mset_ch(uint32_t v) { return v >= 1u && v <= 16u ? v : 0u; }   /
 
 /* queue an event (a USB-MIDI packet) due at TIMER4 tick due: 0 when the ring is full (nothing changed). The FM-1 with
  * no host: as sent (nobody hears it; what it pairs with stays exact) */
+#if SILLAGE_USB_HOST
+static int uh_out_ready(void);                         /* (usb_host.c) */
+#endif
+#if SILLAGE_BLE
+static int mel_ble_ready(void);                        /* (midi_ble.c) */
+static int mel_ble_emit(uint32_t pkt);
+static void mel_ble_sync(uint32_t pkt, uint32_t pulse);
+#endif
 static int mo_put(uint32_t pkt, uint32_t due)
 {
     uint32_t used = mo_w - mo_r;
@@ -244,8 +255,25 @@ static int mo_put(uint32_t pkt, uint32_t due)
     uint32_t ut = mo_w - mo.rt;
     used = !usb.config || ut > used ? ut : used;
 #else
-    if (!usb.config)
+    uint32_t to_usb = usb.config != 0;
+#if SILLAGE_USB_HOST
+    to_usb |= (uint32_t)uh_out_ready();                /* (midi-expansion: or a USB-MIDI device on the host port) */
+#endif
+#if SILLAGE_BLE
+    /* (midi-expansion) Bluetooth MIDI reads the ring too (mo_ble, its own index, as the SMK's TRS jack): a slot is free
+     * once every reader there is has passed it; a reader not there keeps up with the writes */
+    if (mel_ble_ready()) {
+        uint32_t ub = mo_w - mo.rb;
+        used = !to_usb || ub > used ? ub : used;
+    } else {
+        mo.rb = mo_w;
+        if (!to_usb)
+            return 1;
+    }
+#else
+    if (!to_usb)
         return 1;
+#endif
 #endif
     if (used >= MQO) {
         mo.drops++;
@@ -255,6 +283,10 @@ static int mo_put(uint32_t pkt, uint32_t due)
     mo.due[mo_w % MQO] = due;
     RING_PUBLISH();
     mo_w++;
+#if SILLAGE_BLE && !BOARD_SMK37
+    if (!to_usb)
+        mo_r = mo_w;                                    /* (no USB reader: the ring's room is Bluetooth's) */
+#endif
     return 1;
 }
 
@@ -278,6 +310,33 @@ static uint32_t mo_take(uint8_t *p, uint32_t max, uint32_t now)
     }
     return n;
 }
+
+#if SILLAGE_BLE
+/* (midi-expansion) the due events to Bluetooth MIDI (midi_ble.c), with its own read index, as the SMK's TRS jack: clock,
+ * transport and Song Position to the link's realtime queue (ahead of the notes; full: that one dropped, as melodee
+ * does), the rest to its MIDI queue (full: the event waits for the next call). TIMER5 at 2 kHz, the render or not */
+static void mo_ble(uint32_t now)
+{
+    if (!mel_ble_ready()) {
+        mo.rb = mo_w;
+        return;
+    }
+    while (mo.rb != mo_w) {
+        uint32_t at = mo.rb % MQO, pkt, st;
+        RING_PUBLISH();
+        if ((int32_t)(now - mo.due[at]) < 0)
+            break;
+        pkt = midi_out_q[at];
+        st = (pkt >> 8) & 0xFFu;
+        if (st >= 0xF8u || st == 0xF2u)
+            mel_ble_sync(pkt, st == 0xF8u);
+        else if (!mel_ble_emit(pkt))
+            break;
+        RING_PUBLISH();
+        mo.rb++;
+    }
+}
+#endif
 
 #if BOARD_SMK37
 /* (SMK-37 Pro) the due events to the TRS jack's MIDI OUT (hal/smk_uart_tx.h; TIMER5, before its tick): each event's
@@ -1432,9 +1491,25 @@ static void uac_service(void)
 }
 #endif
 
+#ifndef SILLAGE_USB_HOST
+#define SILLAGE_USB_HOST 0                              /* (the update loader, the parser-only tests: never) */
+#endif
+#include "usb_host.c"                                   /* (midi-expansion) the port as a USB-MIDI host: MENU > MIDI > USB HOST */
+#if !SILLAGE_USB_HOST || defined(FELUCCA_LOADER)
+#define uh_on() 0
+#else
+#define uh_on() (uh.on)
+#endif
+
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
+#if SILLAGE_USB_HOST && !defined(FELUCCA_LOADER)
+    if (uh.run) {                                       /* a host: its MIDI endpoints, nothing of the device side */
+        uh_poll();
+        return;
+    }
+#endif
     if (!usb.up)
         return;
     if (fm1_usb_sof_take()) {                           /* SOF pending: NOT a reliable "host is there" */
@@ -1548,7 +1623,7 @@ static void usb_start(void)                             /* boot, or main-loop re
 static void usb_retry(uint32_t now_ms)
 {
     static uint32_t t;
-    if (usb.up || usb.detached || now_ms - t < 1000u)
+    if (usb.up || usb.detached || uh_on() || now_ms - t < 1000u)   /* (a host port: uh_task owns it) */
         return;
     t = now_ms;
     usb.retries++;

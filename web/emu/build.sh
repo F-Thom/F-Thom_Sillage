@@ -14,8 +14,15 @@ cd "$(dirname "$0")/../.."
 command -v emcc >/dev/null 2>&1 || { echo "emu: no emcc (Emscripten)"; exit 1; }
 VERSION=$(sed -n 's/^#define FELUCCA_VERSION "\([^"]*\)".*/\1/p' firmware/src/felucca.c)
 mkdir -p build/emu/fonts
+# the fork's switches (firmware/src/sillage_features.h): the factory samples they keep, and the environment's values
+python3 tools/sillage_features.py generated/felucca_samples.h build/gen/felucca_samples.h
+SW_FLAGS=''
+for kv in $(python3 tools/sillage_features.py --show); do
+    k=${kv%%=*}
+    if [ -n "$(printenv "$k" || true)" ]; then SW_FLAGS="$SW_FLAGS -D$kv"; fi
+done
 # shellcheck disable=SC2086
-emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
+emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} $SW_FLAGS \
     "-DFELUCCA_VERSION=\"$VERSION\"" -Ibuild/gen -Ifirmware/src \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sFILESYSTEM=0 \
     -o build/emu/felucca.wasm web/emu/felucca_web.c

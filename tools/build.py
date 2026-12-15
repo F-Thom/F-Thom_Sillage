@@ -216,11 +216,27 @@ def write_smk_ldr(ota):
 
 # ---- app
 
+def build_tag():
+    """(midi-expansion) "branch commit" for MENU > ABOUT, so the unit says which build it runs; a "+" after the commit:
+    built from changes not committed (build/ ignored: its generated headers change with every build)"""
+    def git(*a):
+        r = subprocess.run(["git", *a], cwd=SRC, capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    br, h = git("rev-parse", "--abbrev-ref", "HEAD"), git("rev-parse", "--short=7", "HEAD")
+    if not h:
+        return "local build"
+    dirty = git("status", "--porcelain", "--", ".", ":!build")
+    return f"{br} {h}{'+' if dirty else ''}"[:24]
+
+
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_FM4",
-                 "FELUCCA_CDC_DEFAULT", "FELUCCA_CPU2"):
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_CPU2",
+                 # the fork's switches (firmware/src/sillage_features.h): the environment over the file's defaults
+                 "SILLAGE_PIANO", "SILLAGE_STUDIO_KIT", "SILLAGE_ENG_SAMPLE", "SILLAGE_ENG_GRAIN", "SILLAGE_ENG_VOICE",
+                 "SILLAGE_ENG_DRUMX", "SILLAGE_USB_HOST", "SILLAGE_BLE"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -228,6 +244,7 @@ def build_app():
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append(f'-DSILLAGE_BUILD="{build_tag()}"')   # (midi-expansion) MENU > ABOUT: the branch and commit
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     # felucca.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are
