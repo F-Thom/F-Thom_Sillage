@@ -183,6 +183,9 @@ static int keys(void)
     bad += check("a key plays its chord (D4: D F A), MIDI OUT the three", gate_note(t, 62) && gate_note(t, 65) && gate_note(t, 69) &&
                  ngated(t) == 3u && mo_w == 3u && last_note == 62);
     bad += check("  chord_last: Dm for the CHORD page", chord_last[0].root == 62 && chord_last[0].n == 3u);
+#if SILLAGE_CHORD_MIDI
+    bad += check("  the key LEDs: the chord's keys (D4 F4 A4)", chord_leds() == (1u << K_D4 | 1u << 12 | 1u << 16));
+#endif
     t->p[P_CHRD] = CH_MIN7; t->p[P_VOIC] = VC_BASS;               /* changed while held */
     key_up(K_D4);
     bad += check("its release ends exactly those (CHRD / VOIC changed meanwhile), MIDI OUT their note-offs",
@@ -203,9 +206,11 @@ static int keys(void)
     key_down(K_C4 + 1u);                                           /* C#: DIA snaps to C */
     bad += check("MONO (CHORD MIDI, PRIORITY LOW): the root sounds (C), MIDI OUT the whole chord (C E G)",
                  ngated(t) == 1u && gate_note(t, 60) && t->nmono == 3u && mo_w == 3u);
+    bad += check("  the key LEDs: the whole chord as MIDI OUT (C4 E4 G4), not the key (C#4)",
+                 chord_leds() == (1u << K_C4 | 1u << K_E4 | 1u << 14));
     key_up(K_C4 + 1u);
     bad += check("  released: nothing held, the voice's release at its own pitch (C), MIDI OUT balanced",
-                 !ngated(t) && !t->nmono && !t->mono_note && t->v[0].note == 60 && mo_w == 6u);
+                 !ngated(t) && !t->nmono && !t->mono_note && t->v[0].note == 60 && mo_w == 6u && !chord_leds());
     t->p[P_PRIO] = 0;                                              /* LAST: the top */
     key_down(K_C4);
     bad += check("MONO, PRIORITY LAST: the chord's top note sounds (G)", ngated(t) == 1u && gate_note(t, 67));

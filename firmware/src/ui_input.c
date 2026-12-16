@@ -263,6 +263,34 @@ static uint32_t play_leds(void)
     return m | midi_leds(t);
 }
 
+#if SILLAGE_CHORD_MIDI
+/* the keys of every note of the chords the keys held play on the selected track (SCL > CHORD), bit k = key k: as
+ * play_leds, the lowest key that gives the note; a note no key plays is not shown. What MIDI OUT gets, whatever the
+ * voice sounds (a MONO track: one note of them). A snapshot of the ISR's kb_chord / kb_chn */
+static uint32_t chord_leds(void)
+{
+    const track_t *t = TSEL;
+    uint32_t j, i, k, note, m = 0, seen[4] = {0, 0, 0, 0}, want[4] = {0, 0, 0, 0}, any = 0;
+    for (j = 0; j < KB_N; j++)
+        if (kb_chn[j] > 1u && kb_trk[j] == song.sel)
+            for (i = 0; i < kb_chn[j] && i < CHORD_MAX; i++) {
+                note = kb_chord[j][i] & 127u;
+                want[note >> 5] |= 1u << (note & 31u);
+                any = 1;
+            }
+    for (k = 0; any && k < 27u; k++) {
+        note = kb_map(t, k);
+        if (note > 127u || ((seen[note >> 5] >> (note & 31u)) & 1u))
+            continue;                                   /* (silent, or a lower key gives it) */
+        seen[note >> 5] |= 1u << (note & 31u);
+        m |= ((want[note >> 5] >> (note & 31u)) & 1u) << k;
+    }
+    return m;
+}
+#else
+#define chord_leds() 0u
+#endif
+
 /* Discussion #89: on SEQ > NOTES (the piano roll; the DRUM grid has its own map) while stopped, the keys of the
  * notes stored in the cursor step, bit k = key k: as play_leds, where the keys play that note now (kb_map: the
  * octave, TRN, QNT), the lowest key that gives it; a note no key plays is not shown, nor a REST step's. Playing,
@@ -351,7 +379,8 @@ static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys t
         return c;
     }
     c = name_on() && !ui.menu ? name_leds(br) : ui.layer ? layer_leds(br) : grid_on() ? grid_leds() :
-                 (fm1_in.notes & ~kb_layer) | play_leds() | step_leds();
+                 (fm1_in.notes & ~kb_layer) | play_leds() | step_leds() | chord_leds();   /* (SILLAGE_CHORD_MIDI: and the
+                                                                                         * chords the keys held play) */
 #if FELUCCA_SLICE
     if (!ui.layer && !ui.menu && !name_on() && slice_page_on())
         c |= slice_leds();                              /* SLICES: and the keys of the selected slice */
