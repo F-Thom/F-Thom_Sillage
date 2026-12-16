@@ -39,6 +39,11 @@
 #endif
 
 /* ---- MIDI ---- */
+#ifndef SILLAGE_CHORD_MIDI
+#define SILLAGE_CHORD_MIDI 1     /* chord keys (SCL > CHORD) on a MONO / LEGATO / UNISON track: the whole chord is played,
+                                  * so MIDI OUT (and recording) get every note; the voice plays one of them by PRIORITY
+                                  * (LOW: the root). 0: upstream's, the chord cut to its root before anything sees it */
+#endif
 #ifndef SILLAGE_USB_HOST
 #define SILLAGE_USB_HOST 1       /* USB host: a class-compliant USB-MIDI device (through a powered hub) */
 #endif

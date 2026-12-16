@@ -236,7 +236,7 @@ def build_app():
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_CPU2",
                  # the fork's switches (firmware/src/sillage_features.h): the environment over the file's defaults
                  "SILLAGE_PIANO", "SILLAGE_STUDIO_KIT", "SILLAGE_ENG_SAMPLE", "SILLAGE_ENG_GRAIN", "SILLAGE_ENG_VOICE",
-                 "SILLAGE_ENG_DRUMX", "SILLAGE_USB_HOST", "SILLAGE_BLE", "SILLAGE_BLE_DIAG"):
+                 "SILLAGE_ENG_DRUMX", "SILLAGE_USB_HOST", "SILLAGE_BLE", "SILLAGE_BLE_DIAG", "SILLAGE_CHORD_MIDI"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")

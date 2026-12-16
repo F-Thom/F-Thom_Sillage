@@ -9,7 +9,8 @@
  *        the next, an octave up); +OCT (the root an octave down added; a seventh drops its fifth). At most
  *        CHORD_MAX notes, notes outside 0..127 left out.
  * The key is mapped first (kb_map: QNT SNAP / WHITE, TRN, the octave), the chord is built on the note it gives.
- * MONO / LEGATO / UNISON parts play the chord's root only; a kit (the DRUM engine, slices: an
+ * MONO / LEGATO / UNISON parts play the chord's root only (SILLAGE_CHORD_MIDI: the whole chord goes on, to MIDI OUT
+ * and recording too, and the voice plays one note of it by PRIORITY: LOW the root, LAST / HIGH the top); a kit (the DRUM engine, slices: an
  * engine that maps the keys itself) ignores CHRD. Every source keeps the notes it started (kb_chord for a
  * key, mchord for a MIDI note) and its release ends exactly those, so CHRD / VOIC changed while it is held
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
@@ -70,7 +71,7 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
 /* the chord on note `root` as track t plays it now -> out (ascending), the number of notes (1..CHORD_MAX);
  * *rp its root, *maskp its tones above the root (bit i: i semitones; 0 = no chord). The root alone when CHRD
  * is OFF, on a kit, or for MONO / LEGATO / UNISON (their chord's root) with the ARP off ((2.0.3) the ARP plays a
- * note at a time anyway: its chord whole) */
+ * note at a time anyway: its chord whole; SILLAGE_CHORD_MIDI: their chord whole too) */
 static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_t *rp, uint16_t *maskp)
 {
     int32_t iv[CHORD_MAX + 1u], r = (int32_t)root, x;
@@ -87,10 +88,12 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
         mask |= (uint16_t)(1u << (iv[i] % 12));
     *rp = r;
     *maskp = mask;
+#if !SILLAGE_CHORD_MIDI
     if (trk_vmode(t) != V_POLY && !t->p[P_AMODE]) {     /* one voice: the root (the ARP: all of it) */
         out[0] = (uint8_t)clamp(r, 0, 127);
         return 1;
     }
+#endif                                                  /* (SILLAGE_CHORD_MIDI: all of it; the voice picks by PRIORITY) */
     switch (t->p[P_VOIC]) {
     case VC_OPEN:                                       /* 1-5-3(-7): the second tone an octave up */
         if (n >= 3u)
@@ -153,6 +156,25 @@ static uint32_t chord_build(track_t *t, uint32_t root, uint8_t *out)
     }
     return m;
 }
+
+#if SILLAGE_CHORD_MIDI
+/* the notes of a chord about to end, the one a MONO / LEGATO / UNISON voice plays moved last: the others end first,
+ * so the voice does not fall back onto them (legato) before its own ends, and its release keeps its pitch */
+static void chord_off_order(const track_t *t, uint8_t *nn, uint32_t n)
+{
+    uint32_t i;
+    uint8_t x;
+    for (i = 0; i + 1u < n; i++)
+        if (t->mono_note && nn[i] == t->mono_note) {
+            x = nn[i];
+            nn[i] = nn[n - 1u];
+            nn[n - 1u] = x;
+            return;
+        }
+}
+#else
+#define chord_off_order(t, nn, n) ((void)0)
+#endif
 
 /* a chord's name from its root and tones (bit i: i semitones above the root): "C", "Cm7", "F#m7b5", "Gsus4",
  * "A5" -> b (12 bytes) */

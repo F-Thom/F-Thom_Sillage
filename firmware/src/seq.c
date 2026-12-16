@@ -59,6 +59,12 @@ static uint8_t kb_note[KB_N], kb_trk[KB_N];   /* per key: the note it started an
 static uint8_t kb_sol[KB_N], in_solo;    /* (2.1, #74) per key: a black key of QNT SOLO (key_on); in_solo: the notes going
                                           * into input_on / input_off now are one's (they never go into the ARP) */
 static uint8_t in_key;                   /* the key (+ 1) whose notes go into input_on now (key_on), 0: none (MIDI IN) */
+#if SILLAGE_CHORD_MIDI
+static uint8_t rec_more;                 /* the note going into input_on now is not the first of its chord (key_on,
+                                          * midi_play): a MONO / LEGATO / UNISON step keeps the chord's notes together */
+#else
+#define rec_more 0
+#endif
 /* (Skiff 1.3, from Felucca 1.5 #191) where each track's held[i] came from, so the arp maps it again as it plays
  * (arp_list: TRN, ROOT, SCALE, QNT as they are now). held_key: the key + 1 (bits 0..4) and the octave buttons then + 3
  * (bits 5..7); 0: not a key's own mapping (MIDI IN, the DRUM grid, an engine's own key map), held[i] plays as it is.
@@ -814,7 +820,7 @@ static void rec_put(track_t *t, step_t *s, uint32_t note, uint32_t vel)
                 s->flags |= SF_ACCENT;
         }
     } else {
-        if (s->time != ST_NOTE || !s->n || trk_vmode(t) != V_POLY) {
+        if (s->time != ST_NOTE || !s->n || (trk_vmode(t) != V_POLY && !rec_more)) {
             s->n = 0;                               /* a fresh step */
             s->flags = 0;
             s->vel = 0;
@@ -1091,9 +1097,15 @@ static void key_on(uint32_t k, track_t *t)
         uint32_t x = kb_chord[k][i];
         if (midi_local_held(t, x))
             continue;
+#if SILLAGE_CHORD_MIDI
+        rec_more = (uint8_t)(i > 0u);
+#endif
         input_on(t, x, KB_VEL(k));
         (void)mo_note(t, x, KB_VEL(k), 1);
     }
+#if SILLAGE_CHORD_MIDI
+    rec_more = 0;
+#endif
     in_key = in_solo = 0;
     kb_chn[k] = (uint8_t)n;
     last_note = kb_note[k];                         /* (step entry, the SAMPLE zone: the key's note) */
@@ -1105,6 +1117,7 @@ static void key_off(uint32_t k, track_t *t)
     uint32_t n = kb_chn[k], i;
     kb_chn[k] = 0;
     in_solo = kb_sol[k];
+    chord_off_order(t, kb_chord[k], n);             /* (SILLAGE_CHORD_MIDI: a mono voice's own note last) */
     for (i = 0; i < n; i++) {
         uint32_t x = kb_chord[k][i];
         if (midi_local_held(t, x))

@@ -94,6 +94,7 @@ static void midi_release(uint32_t ch, uint32_t note)
                 nn[i] = m->note[i];
             m->id = 0;
         }
+        chord_off_order(&trk[id - 1u], nn, n);    /* (SILLAGE_CHORD_MIDI: a mono voice's own note last) */
         for (i = 0; i < n; i++)
             if (!midi_local_held(&trk[id - 1u], nn[i]))
                 input_off(&trk[id - 1u], nn[i]);  /* input_off also checks other MIDI owners */
@@ -114,8 +115,15 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
         nn[0] = (uint8_t)note;
     }
     for (i = 0; i < n; i++)
-        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i]))
+        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i])) {
+#if SILLAGE_CHORD_MIDI
+            rec_more = (uint8_t)(i > 0u);             /* (a MONO step keeps the chord together) */
+#endif
             input_on(t, nn[i], vel);
+        }
+#if SILLAGE_CHORD_MIDI
+    rec_more = 0;
+#endif
     if (n > 1u || nn[0] != note) {
         mchord_t *m = &mchord[f];
         m->ch = (uint8_t)ch;

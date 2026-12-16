@@ -2240,7 +2240,8 @@ static void seq_entry(uint32_t pressed)
         ch[0] = (uint8_t)note;                          /* (CHRD OFF, a kit, (2.1) a SOLO black key: the note */
         r = (int32_t)note;                              /* alone; MONO: the root) */
         n = kb_solo(t, k) ? 1u : chord_make(t, note, ch, &r, &mask);
-        if (t->p[P_VOICE] && !ENGINES[t->engine]->oneshot) {   /* (drums: hits stack as a chord) */
+        if (t->p[P_VOICE] && !ENGINES[t->engine]->oneshot && !(SILLAGE_CHORD_MIDI && n > 1u)) {   /* (drums: hits stack
+                                                          * as a chord; SILLAGE_CHORD_MIDI: a MONO step takes the chord) */
             st->note[0] = (uint8_t)clamp(r, 0, 127);      /* (the chord's root: (2.0.3) with the ARP on, ch is the chord) */
             st->n = 1;
             if (!st->hit)

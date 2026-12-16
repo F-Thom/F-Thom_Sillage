@@ -197,6 +197,28 @@ static int keys(void)
     key_up(K_E4);
     bad += check("  E up: nothing left, MIDI OUT balanced", !ngated(t) && mo_w == 8u);
     t->p[P_VOICE] = V_MONO;
+#if SILLAGE_CHORD_MIDI
+    t->p[P_PRIO] = 1;                                              /* LOW: the root */
+    mo_w = mo_r = 0;
+    key_down(K_C4 + 1u);                                           /* C#: DIA snaps to C */
+    bad += check("MONO (CHORD MIDI, PRIORITY LOW): the root sounds (C), MIDI OUT the whole chord (C E G)",
+                 ngated(t) == 1u && gate_note(t, 60) && t->nmono == 3u && mo_w == 3u);
+    key_up(K_C4 + 1u);
+    bad += check("  released: nothing held, the voice's release at its own pitch (C), MIDI OUT balanced",
+                 !ngated(t) && !t->nmono && !t->mono_note && t->v[0].note == 60 && mo_w == 6u);
+    t->p[P_PRIO] = 0;                                              /* LAST: the top */
+    key_down(K_C4);
+    bad += check("MONO, PRIORITY LAST: the chord's top note sounds (G)", ngated(t) == 1u && gate_note(t, 67));
+    t->p[P_VOICE] = V_POLY;
+    key_up(K_C4);
+    bad += check("  released (MONO switched off meanwhile)", !ngated(t) && !t->nmono);
+    t->p[P_VOICE] = V_LEGATO; t->p[P_PRIO] = 1;
+    key_down(K_E4);
+    bad += check("LEGATO, PRIORITY LOW: the root (E)", ngated(t) == 1u && gate_note(t, 64));
+    key_up(K_E4);
+    bad += check("  released, at its own pitch (E)", !ngated(t) && t->v[0].note == 64);
+    t->p[P_PRIO] = 0;
+#else
     key_down(K_C4 + 1u);                                           /* C#: DIA snaps to C */
     bad += check("MONO: the root alone (C# in C major: C)", ngated(t) == 1u && gate_note(t, 60));
     t->p[P_VOICE] = V_POLY;
@@ -206,6 +228,7 @@ static int keys(void)
     key_down(K_E4);
     bad += check("LEGATO: the root alone (E)", ngated(t) == 1u && gate_note(t, 64));
     key_up(K_E4);
+#endif
     t->p[P_VOICE] = V_MONO;                                        /* ((2.0.3) MONO, the ARP on: the chord */
     t->p[P_AMODE] = AM_UP;                                         /* whole into it, a note at a time) */
     key_down(K_D4);
@@ -261,7 +284,12 @@ static int arp_rec(void)
     t->p[P_VOICE] = V_MONO; t->p[P_CHRD] = CH_DIA3; t->p[P_VOIC] = VC_CLOSE;
     song.rec = 1; song.playing = 1; t->seq_idx = 8;
     key_down(K_E4);
+#if SILLAGE_CHORD_MIDI
+    bad += check("  MONO (CHORD MIDI) records the whole chord (E G B)", t->step[8].n == 3u && t->step[8].note[0] == 64 &&
+                 t->step[8].note[1] == 67 && t->step[8].note[2] == 71);
+#else
     bad += check("  MONO records its root alone", t->step[8].n == 1u && t->step[8].note[0] == 64);
+#endif
     key_up(K_E4);
     song.rec = 0; song.playing = 0;
     return bad;
@@ -432,7 +460,11 @@ static int strum(void)
     t->p[P_CHRD] = CH_DIA7;
     t->p[P_VOICE] = V_MONO;
     strike(t, K_D4);
+#if SILLAGE_CHORD_MIDI
+    bad += check("  MONO (CHORD MIDI): no strum, the chord at once (PRIORITY LAST: its top, C)", heard[72] == 1u && !heard[62]);
+#else
     bad += check("  MONO: the root at once", heard[62] == 1u && !heard[65]);
+#endif
     t->p[P_VOICE] = V_POLY;
     t->p[P_CHRD] = CH_OFF;
     memset(t->step, 0, sizeof t->step);                 /* a step's chord: C E G on step 1 */
