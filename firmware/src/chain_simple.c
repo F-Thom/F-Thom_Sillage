@@ -99,6 +99,10 @@ static int chain_simple_navigate(uint32_t graph,int32_t dir){
  int32_t next;
  /* Browsing pages while playing must never load a part or stop at CHAIN.
   * NOTES follows the part actually playing; stopped navigation still visits A-D. */
+ /* (fork) a track without parts: the pages in their order (NOTES first, CHAIN then PATTERN). SELECT past CHAIN made
+  * part A of it (a song entry written into the project) and put NOTES after CHAIN from then on: 1-5, 1, 6-9, 2; playing,
+  * past CHAIN came NOTES and then BAR, never PATTERN */
+ if(!own)return 0;
  if(transport_busy()){
   if(graph==GR_CHAIN_SIMPLE&&dir>0){chain_simple_page(GR_ROLL);return 1;}
   if(own&&graph==GR_ROLL){chain_simple_page(dir>0?GR_STEPS:GR_CHAIN_SIMPLE);return 1;}
@@ -106,14 +110,10 @@ static int chain_simple_navigate(uint32_t graph,int32_t dir){
   return 0;
  }
  if(graph==GR_CHAIN_SIMPLE&&dir>0){
-  if(transport_busy())ui_message("STOP FIRST");
-  else {
-   if(!lists.ent[k][0][0])chain_simple_knob(0,1);
-   if(lists.ent[k][0][0]){chain_simple_pick[k]=0;chain_simple_edit();}
-  }
+  if(lists.ent[k][0][0]){chain_simple_pick[k]=0;chain_simple_edit();}
+  else chain_simple_page(GR_ROLL);
   return 1;
  }
- if(!own)return 0;
  if(graph==GR_STEPS&&dir<0)next=(int32_t)chain_simple_count(k)-1;
  else if(graph==GR_ROLL){
   next=(int32_t)(lists.cur[k]&3u)+dir;
