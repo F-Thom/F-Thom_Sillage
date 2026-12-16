@@ -40,7 +40,12 @@ enum { UH_MSG_NONE, UH_MSG_ON, UH_MSG_OFF, UH_MSG_MIDI, UH_MSG_NOMIDI, UH_MSG_LO
 /* (midi-expansion) the last attempt's result, for MENU > MIDI > USB HOST's live status (menu_items.c uh_status) */
 enum { UH_R_NONE, UH_R_LOW, UH_R_NOANSWER, UH_R_NOMIDI, UH_R_LOST };
 #define UH_FIRST_ADDR 1u
-#define UH_MAX_ERRORS 16u
+#define UH_DEAD_MS 500u                                 /* (usb-host-recovery) a device that answers nothing this long is lost:
+                                                         * a packet out not ACKed, or IN errors without a break */
+#define UH_ERR_GAP_MS 50u                               /* IN errors further apart than this: a new run of them */
+#define UH_RETRY_MS 2000u                               /* after a loss, a device that would not come back is tried again */
+#define UH_RETRIES 15u                                  /* .. this many times (30 s): one unplugged from a hub left in place
+                                                         * is not looked for forever (each try holds the main loop ~0.3 s) */
 #define UH_HUB_LEVELS 2u                                /* the hub on the port, and one hub on its ports */
 #define UH_HUB_PORTS 7u                                 /* ports used per hub */
 #define UH_ROOT_TRIES 5u                                /* resets of a device that does not answer at all */
@@ -65,7 +70,10 @@ static struct {
     uint8_t result;                                     /* (midi-expansion) UH_R_*: why no device runs */
     uint8_t dg_line, dg_devctl;                         /* (midi-expansion) at the last attempt: D+/D- (fm1_usb_line), DEVCTL */
     uint8_t tries, dg_power, why, drops;               /* (midi-expansion) root probes not answered since the attach; POWER; uh_fail why, drops */
-    volatile uint8_t errors;
+    uint8_t lost;                                       /* (usb-host-recovery) a device was lost and has not come back: the
+                                                         * tries left */
+    volatile uint8_t errors;                            /* IN: in a run of errors (since err_first, the last at err_last) */
+    uint32_t err_first, err_last;
     uint32_t t_ms, retry_ms;
     uint32_t tx_ms, hub_poll_ms;
     volatile uint32_t pkts, events, pkts_out;          /* (diagnostics) packets in, MIDI events in, packets out */
@@ -330,6 +338,7 @@ static void uh_start_ep(const uh_midi_t *m)
     fm1_usb_ep_enable(1u << 1);
     uh.errors = 0;
     uh.fault = 0;
+    uh.lost = 0;                                        /* (usb-host-recovery) back */
     RING_PUBLISH();
     uh.run = 1;
 }
@@ -427,6 +436,7 @@ static void uh_task(uint32_t now)
         uh.tried = 0;
         uh.tries = 0;
         uh.why = uh.drops = 0;
+        uh.lost = 0;
         uh.result = UH_R_NONE;
         if (uh.want) {
 #if FELUCCA_UAC
@@ -459,6 +469,7 @@ static void uh_task(uint32_t now)
         uh.retry_ms = now + 500u;
         uh.msg = UH_MSG_LOST;
         uh.result = UH_R_LOST;
+        uh.lost = UH_RETRIES;                           /* (usb-host-recovery) tried again until it is back */
         return;
     }
     if (uh.run)
@@ -477,6 +488,16 @@ static void uh_task(uint32_t now)
         return;
     }
     uh.line_idle = 0;
+    if (uh.tried && uh.lost && (int32_t)(now - uh.retry_ms) >= (int32_t)UH_RETRY_MS) {
+        /* (usb-host-recovery) a device lost while it ran (F code), whose reconnection failed: the hub keeps it attached, so
+         * no attach would ever come to try it again. The bus reset and the search again, every 2 s until it is back */
+        uh.lost--;
+        uh.tried = 0;
+        uh.tries = 0;
+        uh_host_up();                                   /* (clears seen: 100 ms of a steady line, then uh_connect) */
+        uh.retry_ms = now;
+        return;
+    }
     if (uh.tried) {
         if (uh.hub[0].addr && uh.hub[0].ports && (uint32_t)(now - uh.hub_poll_ms) >= 100u) {
             uint8_t b[4], l = uh.hub_poll_level, p = uh.hub_poll_port;
@@ -527,15 +548,15 @@ static void uh_tx_poll(void)
 {
     uint32_t csr = sie_rd(S_TXCSR1), n;
     if (uh.tx_count) {
-        if ((csr & 0x20u) || fm1_ms - uh.tx_ms >= 500u) {   /* RxStall, or no ACK in 500 ms */
+        if ((csr & 0x20u) || fm1_ms - uh.tx_ms >= UH_DEAD_MS) {   /* RxStall, or no ACK in 500 ms */
             uh_fail(csr & 0x20u ? 2u : 3u);
             return;
         }
         if (csr & 0x84u) {                              /* Error / NAK timeout */
-            if ((csr & 4u) && ++uh.tx_errors >= UH_MAX_ERRORS) {
-                uh_fail(4);
-                return;
-            }
+            /* (usb-host-recovery) errors alone are no longer a loss (F4: 16 in a row, 8 ms, came during busy playing):
+             * the packet goes again until the 500 ms above (F3) */
+            if ((csr & 4u) && uh.tx_errors < 255u)
+                uh.tx_errors++;
             sie_wr(S_TXCSR1, 0x01u);                    /* send the FIFO again, the data toggle kept */
             return;
         }
@@ -583,7 +604,13 @@ static void uh_poll(void)
         return;
     }
     if (csr & 0x0Cu) {                                  /* Error / DataError: no usable answer */
-        if (++uh.errors >= UH_MAX_ERRORS) {
+        /* (usb-host-recovery) lost only after 500 ms of errors with no 50 ms break (was 16 errors, 8 ms; and never reset
+         * without a packet in, so rare errors over a long session added up) */
+        if (!uh.errors || fm1_ms - uh.err_last > UH_ERR_GAP_MS)
+            uh.err_first = fm1_ms;
+        uh.errors = 1;
+        uh.err_last = fm1_ms;
+        if (fm1_ms - uh.err_first >= UH_DEAD_MS) {
             uh_fail(6);
             return;
         }
