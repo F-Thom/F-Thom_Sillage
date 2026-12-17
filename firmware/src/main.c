@@ -283,6 +283,12 @@ static void fm1_main(void)
     unit_g_adopt = ui_set_rev < 2u;           /* (Skiff U3, R8) the first boot: the session's CLOCK MIDI IN TUNE .. */
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
     unit_g_boot();                            /* .. become the unit's; later the unit's are put back over it (ui.c) */
+#if SILLAGE_ENG_ACID
+    if (acid_demo_seen != ACID_DEMO_SEEN && !acid_demo()) {   /* (branch ACID) the first power-on (a new unit, or the */
+        acid_demo_seen = ACID_DEMO_SEEN;      /* first with this firmware): ACID DEMO in place of the last session, */
+        settings_save();                      /* ready to PLAY; once (the mark in the settings: RESET SETTINGS again) */
+    }
+#endif
     for (ms = 0; ms < (ux.skiff ? SILLAGE_SPLASH_MS - 30u : 400u); ms += 10u) {
         fm1_wdt_feed();                       /* keep following the pot and receiving MIDI under the splash */
         fm1_delay_ms(10);

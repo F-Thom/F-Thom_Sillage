@@ -46,7 +46,7 @@ static int project_rename(uint32_t slot, const char *name);
 static int project_erase(uint32_t slot);   /* (1.2.1, #6) SAVE > PROJECT: DELETE, NEW (project.c) */
 static void project_new(void);
 #if SILLAGE_ENG_ACID
-static void acid_demo(void);                     /* (branch ACID) SAVE > PROJECT's ACID DEMO (acid_gen.c) */
+static int acid_demo(void);                      /* (branch ACID) SAVE > PROJECT's ACID DEMO (acid_demo.c): 0 made */
 #endif
 static int step_page(uint32_t g) { return g == GR_ROLL; }   /* (Skiff 2.0) NOTES: the keys write (REC) or pick there */
 #define BANK_SLOTS 16u                         /* Skiff: the pattern bank (bank.c): A..P a track */

@@ -3,15 +3,15 @@
 /* (branch ACID) SAVE > PROJECT's ACID DEMO: a new project (project_new: unnamed, on no slot until SAVE writes one),
  * 125 BPM; track 2 ACID (ACID CLASSIC) with a 64-step line (seed 42: always the same one), track 4 DRUM (its kit) with
  * 4 bars of house: the kick on every beat, snare and clap on 2 and 4, open hats off the beat, closed hats between,
- * a rim answer in bars 2 and 4, a snare fill to the top */
+ * a rim answer in bars 2 and 4, a snare fill to the top. Also the first power-on's music, once (main.c) */
 #define ACID_DEMO_SEED 42u
-static void acid_demo(void)
+static int acid_demo(void)                              /* 0 made, 1 PATTERNS FULL (nothing changed) */
 {
     track_t *a = &trk[1], *d = &trk[3];
     uint32_t i;
     if (keep_all() == 1) {                              /* (as project_new: the tracks' patterns kept first; */
         ui_way("PATTERNS FULL", WAY_PATTERNS);          /* nothing changes when that fails) */
-        return;
+        return 1;
     }
     project_new();
     song.g[G_BPM] = 125;
@@ -49,4 +49,5 @@ static void acid_demo(void)
     str_cpy(proj_name, "ACID DEMO", sizeof proj_name);
     sel_set(1);                                         /* (on the ACID track) */
     ui_message("ACID DEMO");
+    return 0;
 }
