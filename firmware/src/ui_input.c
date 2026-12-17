@@ -1954,8 +1954,8 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_SLOTS && slot == 2u) {            /* ((2.5, the user's 3A) PROJECT's KNOB 3: LOAD (a used */
         int32_t st = ui.act == 3u ? 1 + (int32_t)ui.act2 : 0;   /* slot), NEW, CLEAR SONG, CLEAR TRACKS; left past */
-        st = clamp(st + steps, 0, (project_used((uint32_t)song.g[G_SLOT] - 1u) ? 4 : 3) + !!SILLAGE_ENG_ACID);   /* the */
-                                                                  /* first: none picked; (branch ACID) the last ACID DEMO */
+        st = clamp(st + steps, 0, PK3_LAST + 1 - (project_used((uint32_t)song.g[G_SLOT] - 1u) ? 0 : 1));   /* the first: */
+                                                                  /* none picked; then proj_k3's list to PK3_LAST (ui.c) */
         ui.act = st ? 3u : ui.act == 3u ? 0u : ui.act;
         ui.act2 = (uint8_t)(st ? st - 1 : 0);
         return;

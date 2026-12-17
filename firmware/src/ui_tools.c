@@ -17,9 +17,11 @@
 enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_EUCLID, TL_LCLR, TL_LREV, TL_LFILL, TL_LRND,
        TL_DOUBLE, TL_HALF, TL_N };
 
+/* (branch ACID) G4, place 8, has two tools: on a DRUM track the lane's CLR (TL_LCLR), on a melodic track ACID (a new
+ * 303 line: acid_gen.c's acid_line). The places are white keys, so the tool is the place's and the track's kind */
+#define TL_ACID TL_LCLR
 #if SILLAGE_ENG_ACID
-#include "acid_gen.c"                                   /* (branch ACID) G4 on a melodic track: ACID (acid_line) */
-#define TL_ACID TL_LCLR                                 /* (its place: the lane tools' first, a DRUM track's only) */
+#include "acid_gen.c"
 #endif
 static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
 static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
@@ -29,7 +31,7 @@ static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> 
 /* place p's action is there for this track (the lane row and BEAT: DRUM only) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
-    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t) || (SILLAGE_ENG_ACID && p == TL_LCLR));
+    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t) || (SILLAGE_ENG_ACID && p == TL_ACID));
 }
 
 /* the undo copy of t as it is now (ui.c load_begin, but the automation is copied and stays): one action, named */
