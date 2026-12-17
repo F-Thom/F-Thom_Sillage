@@ -1231,7 +1231,9 @@ static void draw_columns(void)
         }
         if (cur_page()->graph == GR_SLOTS && c == 2u) {   /* ((2.5, the user's 3A) KNOB 3: LOAD, NEW ((1.2.1, #6) */
             uint32_t a = proj_k3();                       /* an empty slot's first), CLEAR SONG, CLEAR TRACKS: */
-            if (a >= PK3_SONG)                            /* CLEAR over what goes */
+            if (a == PK3_DEMO)                            /* ((branch ACID) ACID DEMO) */
+                draw_column(2, "ACID", "DEMO", "", VR_THEME, -1, ICON_AUTO);
+            else if (a >= PK3_SONG)                       /* CLEAR over what goes */
                 draw_column(2, "CLEAR", a == PK3_SONG ? "SONG" : "TRACKS", "", VR_ACCENT, -1, ICON_AUTO);
             else
                 draw_act_column(2, a == PK3_LOAD ? "LOAD" : "NEW", VR_THEME, ICON_AUTO);
@@ -1510,6 +1512,10 @@ static void confirm_text(char *a, char *b)
         break;
     case CF_NEW_PROJ:                                   /* ((1.2.1, #6) NEW over music changed since its save) */
         str_cpy(a, "NEW PROJECT?", 24);
+        str_cpy(b, "the music now goes", 40);
+        break;
+    case CF_ACID_DEMO:                                  /* ((branch ACID) ACID DEMO, the same) */
+        str_cpy(a, "ACID DEMO?", 24);
         str_cpy(b, "the music now goes", 40);
         break;
     case CF_LOAD_PROJ:                                  /* (Skiff U1) the session goes: the project's name under it */
