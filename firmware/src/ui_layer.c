@@ -1420,6 +1420,12 @@ static void layer_seq(void)
             continue;
         n[0] = W_NOTE[p];
         str_cpy(nm, TL_NAME[p], sizeof nm);
+#if SILLAGE_ENG_ACID
+        if (p == TL_ACID && !drum) {                    /* (branch ACID) a melodic track's G4: ACID */
+            lcell(LC_X(p % 4u), 3 + 28 * (int32_t)(p / 4u), 25, n, ICON_PROB, "ACID", st);
+            continue;
+        }
+#endif
         if (p >= TL_LCLR) {                             /* the lane's: "CLR BD" */
             str_cpy(nm + str_len(nm), " ", 2);
             str_cpy(nm + str_len(nm), drum_lane_abbr(TSEL, ui.lane), sizeof nm - str_len(nm));

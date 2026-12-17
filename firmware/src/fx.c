@@ -994,7 +994,7 @@ static int32_t wet[CTL];                                 /* (the dry mix and the
  * DIST / SLICER while it sounds or its tail runs. ENGINES[] order. An estimate: it only steers the split, the sound does
  * not depend on it */
 static uint16_t part_cost[NPART];                       /* the last block's, per track */
-static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 70, 174, 144, 143, 189, 309, 113, 134, 181, 129, 120, 200}; /* WT conservative split estimate; not hardware benchmark */
+static const uint16_t ENG_VCOST[NENGINES] = {163, 0, 162, 67, 70, 174, 144, 143, 189, 309, 113, SILLAGE_ENG_ACID ? 550 : 134, 181, 129, 120, 200};   /* ((branch ACID) 11: ACID's, 2x oversampled, measured on the host: a 16-step line 550, FAT + DRIFT 720) */ /* WT conservative split estimate; not hardware benchmark */
 _Static_assert(NENGINES == 16, "ENG_VCOST: a cost per engine");
 #else
 static int32_t send_c[CTL], send_d[CTL], send_e[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_r[CTL];

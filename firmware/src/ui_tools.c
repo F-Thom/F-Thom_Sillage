@@ -17,6 +17,10 @@
 enum { TL_CLEAR, TL_REV, TL_LEFT, TL_RIGHT, TL_RANDOM, TL_COOK, TL_BEAT, TL_EUCLID, TL_LCLR, TL_LREV, TL_LFILL, TL_LRND,
        TL_DOUBLE, TL_HALF, TL_N };
 
+#if SILLAGE_ENG_ACID
+#include "acid_gen.c"                                   /* (branch ACID) G4 on a melodic track: ACID (acid_line) */
+#define TL_ACID TL_LCLR                                 /* (its place: the lane tools' first, a DRUM track's only) */
+#endif
 static uint32_t tl_len(const track_t *t) { return (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP); }
 static uint32_t tl_rnd(uint32_t n) { return n ? rng() % n : 0u; }
 static int tl_gate(const step_t *s) { return s->time == ST_NOTE && s->n && step_ties(s) != (1u << s->n) - 1u; }   /* ((2.0)
@@ -25,7 +29,7 @@ static uint32_t tl_lane(const step_t *s, uint32_t l) { return (step_lanes(s) >> 
 /* place p's action is there for this track (the lane row and BEAT: DRUM only) */
 static int tl_cell(const track_t *t, uint32_t p)
 {
-    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t));
+    return p < TL_N && (p < TL_BEAT || p == TL_EUCLID || p >= TL_DOUBLE || drum_track(t) || (SILLAGE_ENG_ACID && p == TL_LCLR));
 }
 
 /* the undo copy of t as it is now (ui.c load_begin, but the automation is copied and stays): one action, named */
@@ -722,6 +726,15 @@ static const char *tl_do(track_t *t, uint32_t p, uint32_t l)
             return 0;
         }
     }
+#if SILLAGE_ENG_ACID
+    if (p == TL_ACID && !drum) {                        /* (branch ACID) a new 303 line: "ACID: RISE" */
+        tl_undo_take(t, "ACID");
+        str_cpy(b, "ACID: ", sizeof b);
+        str_cpy(b + str_len(b), acid_line(t, len, rng()), sizeof b - str_len(b));
+        tl_unlock(t, was, len);
+        return b;
+    }
+#endif
     tl_undo_take(t, TL_UNDO[p % TL_N]);
     switch (p) {
     case TL_CLEAR:
