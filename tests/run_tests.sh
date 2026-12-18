@@ -318,7 +318,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w $LEGACY -Ibuild/gen -o "$OUT/settings_test_legacy" tests/settings_test.c
     run "settings, the converter's build (FELUCCA_LEGACY): PER1..PER3 migration" "$OUT/settings_test_legacy"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test" tests/ui_test.c -lm
-    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/glo_lanes_test" tests/glo_lanes_test.c -lm
+    $CC -w -DSILLAGE_BLE=0 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/glo_lanes_test" tests/glo_lanes_test.c -lm
     run "GLO: a DRUM track's black key held, the 8 white keys around it its lanes' mutes (branch effects)" "$OUT/glo_lanes_test"
     run "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral" "$OUT/ui_test"
     $CC -w $LEGACY -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_legacy" tests/ui_test.c -lm
