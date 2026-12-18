@@ -44,7 +44,8 @@
                                    * used to leave up to +-31), what is left is the midpoint of the AC tail */
 #define FREE_CAP_S 12             /* the voices must be free this long after the last note-off */
 #ifndef TAIL_S
-#define TAIL_S 3                  /* FX tail rendered after the voices are free */
+#define TAIL_S (SILLAGE_REV_PLATE ? 18 : 3)   /* FX tail rendered after the voices are free ((branch effects) the plate:
+                                  * 6.6 s RT60 at its default DECAY, then the master DC blocker settling: 18 s) */
 #endif
 #define CPU_TOL 0.25              /* +-25 %, and at least CPU_SLACK instructions (light presets) */
 #define CPU_SLACK 20

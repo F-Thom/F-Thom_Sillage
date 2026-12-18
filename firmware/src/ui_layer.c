@@ -625,6 +625,20 @@ static uint32_t glo_white(uint32_t k)
  * (mute_switch); held, the track is cut while it is: FX's from the press (the ISR: perf_held), GLO's from the press,
  * PERFORM's once it is a hold (perf_cut). Each pass, before the layer's keys */
 static struct { uint8_t dn, cut, l[NTRK]; uint32_t t0[NTRK]; } mk __attribute__((section(".pool")));
+#if SILLAGE_GLO_LANES                                   /* (branch effects) GLO: a DRUM track's lanes (glo_lanes.c) */
+static uint8_t gl_used;
+static int gl_defer(uint32_t t);
+static uint32_t gl_track(void);
+static int gl_key(uint32_t k);
+static void gl_led(uint32_t k, uint32_t *on, uint32_t *can);
+#else
+#define gl_used 0u
+#define gl_defer(t) 0
+#define gl_track() NTRK
+#define gl_key(k) 0
+#define gl_led(k, o, c) ((void)0)
+#define gl_sig() 0u
+#endif
 static int trk_cut(uint32_t t)                          /* track t cut by a black key held now */
 {
     return !perf_kill && ((((perf_held >> PF_M1) | perf_cut) >> t) & 1u);
@@ -640,14 +654,17 @@ static void mute_keys(uint32_t l, uint32_t keys)
             mk.dn |= (uint8_t)b;
             mk.l[p] = (uint8_t)l;
             mk.t0[p] = now;
-            if (l == LAYER_GLO)
+#if SILLAGE_GLO_LANES
+            gl_used &= (uint8_t)~b;
+#endif
+            if (l == LAYER_GLO && !gl_defer(p))         /* ((effects) a DRUM track: never, glo_lanes.c) */
                 mk.cut |= (uint8_t)b;
         } else if ((mk.dn & b) && !((kb_layer >> k) & 1u)) {   /* let go: a tap toggles it */
             mk.dn &= (uint8_t)~b;
             mk.cut &= (uint8_t)~b;
             if (now - mk.t0[p] < hold && mk.l[p] == LAYER_PERF)
                 mute_switch(p);
-            else if (now - mk.t0[p] < hold)
+            else if (now - mk.t0[p] < hold && !(gl_used & b))   /* ((effects) not after a lane key) */
                 trk[p].p[P_MUTE] = (int16_t)!trk[p].p[P_MUTE];
         } else if ((mk.dn & b) && mk.l[p] == LAYER_PERF && now - mk.t0[p] >= hold) {
             mk.cut |= (uint8_t)b;                       /* (PERFORM: a hold cuts from here) */
@@ -661,7 +678,9 @@ static void layer_key(uint32_t l, uint32_t k)
 {
     uint32_t p = key_place(k), i, w = glo_white(k);
     if (l == LAYER_GLO) {                               /* ((2.0) the black keys' MUTE: mute_keys) */
-        if (w < NTRK) {
+        if (SILLAGE_GLO_LANES && gl_key(k)) {
+            ;                                           /* ((effects) a DRUM track's black key held: its lanes) */
+        } else if (w < NTRK) {
             lys.solo |= 1u << k;                        /* (layer_masks: perf_solo while held) */
         } else if (w == GW_ALL) {
             lys.solo = 0;
@@ -1001,6 +1020,8 @@ static uint32_t layer_leds(uint32_t *br)
                 on = (fm1_ms / 250u) & 1u;          /* queued start or stop: blink until applied */
                 can = on;
             }
+        } else if (SILLAGE_GLO_LANES && l == LAYER_GLO && !b && gl_track() < NTRK) {
+            gl_led(k, &on, &can);                       /* ((effects) a DRUM track's lanes, glo_lanes.c) */
         } else if (l == LAYER_GLO) {                    /* sounding lit; SOLO held lit, the others, C4, F4 breathe; */
             e = glo_white(k);                           /* (Skiff) F4 FILL too */
             on = b ? p < NTRK && glo_sounding(p) : (e < NTRK && ((lys.solo >> k) & 1u)) || (e == GW_FILL && seq_fill_on());
@@ -1201,10 +1222,17 @@ static void layer_fx(void)
     for (e = 0; e < NTRK; e++)                          /* ((2.0, D 1A) the black keys 1..6 as GLO's: MUTE, a hold */
         l6_mute(e, trk[e].p[P_MUTE] || trk_cut(e) ? LS_MUTE : LS_OFF, ICON_MUTE);   /* cutting) */
 }
+#if SILLAGE_GLO_LANES
+#include "glo_lanes.c"
+#endif
 static void layer_glo(void)
 {
     static const char *const tools[] = {"ALL", "FILL", "TAP"};
     uint32_t p;
+#if SILLAGE_GLO_LANES
+    if (gl_map())                                       /* ((effects) a DRUM track's black key held: its lanes) */
+        return;
+#endif
     for (p = 0; p < sizeof GLO_W; p++) {
         uint32_t t = GLO_W[p];
         char note[4];
@@ -1590,7 +1618,7 @@ static void draw_layer(void)
                glo_mutes() * 7717u + perf_cut * 2803u + (uint32_t)seq_fill_on() * 104729u;   /* ((2.0, D 1A) the black keys: GLO's MUTE) */
     else if (l == LAYER_GLO)
         sig += perf_solo * 31u + (uint32_t)song.g[G_CLOCK] * 5u + (uint32_t)seq_fill_on() * 104729u +
-               glo_mutes() * 131u + jam_reset.dirty * 617u + song.sel * 1299709u + snd_id()*977u + up_gen*101u + (perf_cut | perf_held >> PF_M1) * 2803u;   /* ((2.0) holds) */
+               glo_mutes() * 131u + gl_sig() + jam_reset.dirty * 617u + song.sel * 1299709u + snd_id()*977u + up_gen*101u + (perf_cut | perf_held >> PF_M1) * 2803u;   /* ((2.0) holds) */
     else if (l == LAYER_SCL)
         sig += (uint32_t)TSEL->p[P_SCALE] * 31u;
     else if (l == LAYER_REC)

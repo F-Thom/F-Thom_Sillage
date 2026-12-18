@@ -289,8 +289,10 @@ Add a combo here before adding it to the code. Every SHIFT combo has to appear o
 
 **The stereo delay and chorus** (2.5; `fx.c` `dly_mono`, `dly_stereo`, `cho_st`; tests/stdelay_test.c): GLO › DELAY's
 MODE (`G_DMODE`, GSID 27): MONO, STEREO, PING.
-- **MONO** is 2.2's line, bit for bit: one 65,536-sample int16 line at 44.1 kHz in `dly_buf` (128 KiB).
-- **STEREO and PING** use the same 128 KiB as two 32,768-sample lines at half rate (22.05 kHz, 1.49 s each), written
+- **MONO** is 2.2's line: one int16 line at 44.1 kHz in `dly_buf`, 40,960 samples (80 KiB, 0.93 s; branch effects,
+  the user's: it was 65,536, 128 KiB, 1.49 s, longer than needed). Not a power of 2: the index wraps by a compare.
+  A long TIME clamps at slow tempos as before (1/4 fits from 65 BPM).
+- **STEREO and PING** use the same 80 KiB as two 20,480-sample lines at half rate (22.05 kHz, 0.93 s each), written
   through HALL's 1-2-1 filter and read interpolated (the repeats lose the highs above about 10 kHz); their loop's
   products round towards 0 (`mulq15z`), so a tail dies to exact 0. PING feeds each line into the other.
 - **Stereo sends:** a second sum (`mixsum_t` `e`, the right send) from each track's PAN in `mix_part`, `mix_spread`, the

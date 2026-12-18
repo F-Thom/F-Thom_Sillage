@@ -56,6 +56,8 @@
 # REVERB (tests/reverb_test.c): REVERB TYPE (src/fx.c): ROOM bit for bit as before, SPRING's decay against SIZE,
 #                   its chirp (group delay rising with frequency), stability at the corners, level, a model change
 #                   without a click, its cost against ROOM (+30 % at most); demos in build/fx_demo/.
+# PLATE (tests/plate_test.c, branch effects): the reverb's one model (src/rev_plate.c, DUB-1's Dattorro plate): RT60
+# against DECAY, a tail ending in silence, its level, its stereo, FILTER's low-pass and high-pass, a full-scale send.
 # STDELAY (tests/stdelay_test.c, 2.5): the DELAY MODE (src/fx.c G_DMODE): MONO bit for bit as 2.2; STEREO keeps an
 #                   echo on its side, PING crosses them; feedback, corners, a MODE change, the stereo chorus, the sends by
 #                   PAN and THROW; demos in build/fx_demo/.
@@ -316,6 +318,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w $LEGACY -Ibuild/gen -o "$OUT/settings_test_legacy" tests/settings_test.c
     run "settings, the converter's build (FELUCCA_LEGACY): PER1..PER3 migration" "$OUT/settings_test_legacy"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test" tests/ui_test.c -lm
+    $CC -w -DSILLAGE_BLE=0 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/glo_lanes_test" tests/glo_lanes_test.c -lm
+    run "GLO: a DRUM track's black key held, the 8 white keys around it its lanes' mutes (branch effects)" "$OUT/glo_lanes_test"
     run "UI: sounds keep steps, undo, recording, MIDI overflow, pending saves, panel recovery, drum grid, song chain, GREY gray, MONO neutral" "$OUT/ui_test"
     $CC -w $LEGACY -Ibuild/gen -Ifirmware/src -o "$OUT/ui_test_legacy" tests/ui_test.c -lm
     run "UI, the converter's build (FELUCCA_LEGACY): DIGITAL sounds, SAMPLE PERC and old GM projects converted as 1.x did" "$OUT/ui_test_legacy"
@@ -395,8 +399,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "ducking (Skiff): under the source's hits (a kit's KICK only), DEPTH, RELEASE, no click, OFF bit-identical" "$OUT/duck_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drive_test" tests/drive_test.c -lm
     run "DRIVE (Skiff phase 9): DIST's TYPE SOFT HARD FOLD BITS and TONE; SOFT at TONE 0 as before, bit for bit" "$OUT/drive_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/reverb_test" tests/reverb_test.c -lm
+    $CC -O2 -w -DSILLAGE_REV_PLATE=0 -Ibuild/gen -Ifirmware/src -o "$OUT/reverb_test" tests/reverb_test.c -lm   # (the old models: the plate off)
     run "REVERB TYPE: ROOM bit-identical, SPRING decay / chirp / stability / level, model change, cost, demos" "$OUT/reverb_test" build/fx_demo
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/plate_test" tests/plate_test.c -lm
+    run "(branch effects) PLATE: RT60 by DECAY, silence, level, stereo, FILTER LP / HP, a loud send" "$OUT/plate_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/stdelay_test" tests/stdelay_test.c -lm
     run "(2.5) DELAY MODE: MONO bit for bit as 2.2, STEREO sides, PING crossing, feedback, corners, a change, stereo chorus, sends; demos" "$OUT/stdelay_test" build/fx_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

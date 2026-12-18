@@ -234,8 +234,13 @@ static const param_desc_t GP[G_COUNT] = {
     [G_DFDBK] = PD("FEEDBACK", F_PCT, 0, 120, 60),
     [G_DCOLOR] = PD("COLOR", F_PCT, 0, 127, 70),
     [G_DMIX] = PD("MIX", F_PCT, 0, 127, 90),
+#if SILLAGE_REV_PLATE
+    [G_RSIZE] = PD("DECAY", F_PCT, 0, 127, 90),         /* ((branch effects) PLATE: its length, rev_plate.c) */
+    [G_RDAMP] = PD("DAMP", F_PCT, 0, 127, 60),          /* .. the tank's low-passes, bright .. dark */
+#else
     [G_RSIZE] = PD("SIZE", F_PCT, 0, 127, 90),
     [G_RDAMP] = PD("DECAY", F_PCT, 0, 127, 60),         /* experimental: reuse the saved reverb parameter slot */
+#endif
     [G_CRATE] = PD("RATE", F_LFOHZ, 0, 127, 40),   /* ((Skiff U3) were CRT, CDP: GLO > CHORUS says CHORUS) */
     [G_CDEPTH] = PD("DEPTH", F_PCT, 0, 127, 60),
     [G_MIDI] = PE("MIDI", N_MIDI_INPUT, 0),
@@ -251,7 +256,8 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CLRSEQ] = PE("CLRSQ", N_GO, 0),
     [G_INITSND] = PE("INIT", N_GO, 0),
     /* the reverb's model on the REVERB page: the id of the old GM drum channel (G_DRCH, inert since 1.0) */
-    [G_RTONE] = PD("TONE", F_INT, -50, 50, 0),
+    [G_RTONE] = PD(SILLAGE_REV_PLATE ? "FILTER" : "TONE", F_INT, -50, 50, 0),   /* ((branch effects) PLATE's FILTER:
+                                                         * below 0 a low-pass, above a high-pass; unread before) */
     [G_RLOW] = PD("LOW CUT", F_PCT, 0, 127, 0),
     [G_RPRE] = PD("PRE-DELAY", F_INT, 0, 23, 0),
     [G_MASTER_LOUD] = PD("LOUD", F_EQ_DB, 0, 12, 0),
@@ -612,7 +618,11 @@ static const page_t PAGES[] = {
     {"FX MIX", FAM_FX, SC_TRACK, GR_FX, {P_DIST, P_CHOR, P_DLY, P_REV}},
     {"REVERB SEND TONE", FAM_FX, SC_TRACK, GR_NONE, {P_REV_TONE, P_REV_LOW, 0xFF, 0xFF}},
     {"DELAY GLOBAL", FAM_FX, SC_TRACK, GR_FXDLY, {P_DLY, G_DTIME, G_DFDBK, G_DCOLOR}},
+#if SILLAGE_REV_PLATE
+    {"REVERB GLOBAL", FAM_FX, SC_TRACK, GR_FXREV, {P_REV, G_RSIZE, G_RDAMP, G_RTONE}},   /* ((branch effects) PLATE) */
+#else
     {"REVERB GLOBAL", FAM_FX, SC_TRACK, GR_FXREV, {P_REV, G_RTYPE, G_RSIZE, G_RDAMP}},
+#endif
     {"SCALE", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_TRANS}},   /* ((#8) was SCL) */
     {"CHORD", FAM_SCL, SC_TRACK, GR_CHORD, {P_CHRD, P_VOIC, P_STRUM, P_SDIR}},   /* SEL again: the chord keys (chord.c);
                                                                           * (2.5) STRUM, its DIR (voice.c) */
@@ -642,8 +652,12 @@ static const page_t PAGES[] = {
                                                                                      * (1.3) SPREAD) */
     {"MIXER", FAM_TRK, SC_TRK, GR_TRK, {0, 1, 2, 3}},   /* GLO button; LEVEL PAN REV DLY */
     {"DELAY", FAM_GLO, SC_GLOBAL, GR_DELAY, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},   /* ((U3, N4) the buses: FX's before) */
+#if SILLAGE_REV_PLATE
+    {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RSIZE, G_RDAMP, G_RTONE, G_RPRE}},   /* ((branch effects) PLATE: one page) */
+#else
     {"REVERB", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RTYPE, G_RSIZE, G_RDAMP, 0xFF}},   /* TYPE: ROOM / SPRING / HALL */
     {"REVERB 2", FAM_GLO, SC_GLOBAL, GR_REVERB, {G_RPRE, 0xFF, 0xFF, 0xFF}},
+#endif
     {"CHORUS", FAM_GLO, SC_GLOBAL, GR_CHORUS, {G_CRATE, G_CDEPTH, G_CMODE, G_CFDBK}},   /* ((phase 9) MODE, FEEDBACK) */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_GLOBAL, {G_BPM, G_SWING, 0xFF, 0xFF}},   /* ((U3, R8) CLK TUNE: the MENU's) */
     {"FINAL MASTER", FAM_GLO, SC_GLOBAL, GR_FINAL_MASTER, {G_MASTER_LOUD, G_MASTER_CEILING, G_MASTER_WIDTH, G_MASTER_ON}},

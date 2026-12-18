@@ -83,9 +83,8 @@ static void fresh(uint32_t e, uint32_t pi)        /* the boot state (no FX tails
     uint32_t k;
     memset(dly_buf, 0, sizeof dly_buf);
     memset(cho_buf, 0, sizeof cho_buf);
-    memset(rev_comb, 0, sizeof rev_comb);
-    memset(rev_ap, 0, sizeof rev_ap);
     memset(&fx, 0, sizeof fx);
+    rev_clear();                                     /* ((branch effects) the reverb's lines, the plate's or ROOM's) */
     lim_env = LIM_T;
     memset(trk, 0, sizeof trk);
     MOD_W_CLEAR();
