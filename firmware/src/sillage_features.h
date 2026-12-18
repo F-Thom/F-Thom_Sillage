@@ -44,6 +44,11 @@
                                   * SEQ TOOLS G4 on a melodic track: ACID, a new 303 line (acid_gen.c) */
 #endif
 
+#ifndef SILLAGE_GLO_LANES
+#define SILLAGE_GLO_LANES 1      /* (branch effects) GLO: a DRUM track's black key held, the 8 white keys around it mute
+                                  * its lanes (glo_lanes.c) */
+#endif
+
 #ifndef SILLAGE_REV_PLATE
 #define SILLAGE_REV_PLATE 1      /* (branch effects) the reverb: DUB-1's Dattorro plate (rev_plate.c), long, in place of ROOM,
                                   * SPRING, HALL and STADIUM; GLO > REVERB: DECAY DAMP FILTER PRE-DELAY (FILTER: G_RTONE,

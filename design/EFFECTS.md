@@ -1,8 +1,9 @@
-# Effects branch: a shorter delay, DUB-1's plate reverb, the drum lanes' mutes on the MIXER
+# Effects branch: a shorter delay, DUB-1's plate reverb, the drum lanes' mutes in GLO
 
 Branch `effects` (from main 3e720ae, 2026-12-18). The user's three requests:
 
-1. MIXER: a mute for each of the 8 lanes of the first drum track (the second keeps its one mute for the whole kit).
+1. GLO: a mute for each of the 8 lanes of a drum track, from the GLO map (first asked for the MIXER page and the
+   first drum track only; the user's choice then: the GLO map, every drum track alike).
 2. DELAY: its memory down from 128 KiB to 80 KiB; at its longest it was longer than needed.
 3. REVERB: DUB-1's long reverb in place of ROOM / SPRING / HALL / STADIUM, with a filter: mostly a low-pass, a
    high-pass too.
@@ -60,3 +61,23 @@ models) builds with `SILLAGE_REV_PLATE=0`. `tests/mod_test.c` clears the reverb 
 `tests/plate_test.c`: RT60 by DECAY, silence, level, stereo, FILTER, a full-scale send.
 
 **Switch off** (`SILLAGE_REV_PLATE 0`): the four models, their pages and labels as before.
+
+## GLO: a DRUM track's lanes (`SILLAGE_GLO_LANES`, `firmware/src/glo_lanes.c`)
+
+Hold GLO, then hold a DRUM track's black key (its MUTE: C#4 for T4, F#4 for T6). The 8 white keys around it become
+its lanes, in the grid's order: the 4 on its left lanes 1..4 (BD SD CP CH), the 4 on its right lanes 5..8 (OH TM RS
+CB). T4: G3 A3 B3 C4 | D4 E4 F4 G4; T6: C4 D4 E4 F4 | G4 A4 B4 C5 (a track whose key is near the keyboard's end: the
+8 whites nearest it). A tap of a lane key toggles that lane's mute (the same `drum_mute` as EDIT's black keys: kept
+with the sound, cleared by a sound load). The map shows the lanes in the keys' order, each its name and key, a muted
+one dim; the LEDs: a lane sounding lit, a muted one breathes.
+
+The rest of GLO is unchanged: a tap of the black key mutes the whole track, its white neighbour SOLOs the whole
+track (the black key not held). One difference for DRUM tracks: a held black key cut the track from the press;
+now a DRUM track plays on while its lanes are picked, and is cut only when held past MENU's HOLD with no lane key
+pressed (as PERFORM's hold). After a lane key, letting go of the black key toggles nothing. Melodic tracks as before.
+
+Hooks in `ui_layer.c`: `mute_keys` (the deferred cut, no toggle after a lane key), `layer_key` (the white keys),
+`layer_leds`, `layer_glo` (the map) and the map's signature. Test: `tests/glo_lanes_test.c`, on `ui_test.c`'s harness
+(`UI_TEST_NO_MAIN`). `ui_test.c` itself got the two sources the firmware builds since ACID / chain_simple
+(`acid_demo.c`, `chain_simple.c`) and `audio_peak_us`; it then builds, but crashes partway as on main before this
+branch (not looked into). `tests/ui_render.c` does not build on main either (`host_slot_make` missing).

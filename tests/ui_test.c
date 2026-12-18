@@ -113,6 +113,7 @@ static struct { uint32_t stage; } felucca_dbg;
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "TEST"
 #endif
+static volatile uint32_t audio_peak_us;           /* (audio.c's, not built here: ui_graph.c's CPU readout) */
 #include "../firmware/src/gfx.c"
 #include "../firmware/src/panel.c"
 #include "../firmware/src/ui.c"
@@ -127,6 +128,10 @@ static struct { uint32_t stage; } felucca_dbg;
 #include "../firmware/src/project.c"
 #define BK_RAM 1                                  /* (Skiff: the pattern bank's sectors in RAM: no flash here) */
 #include "../firmware/src/bank.c"
+#if SILLAGE_ENG_ACID
+#include "../firmware/src/acid_demo.c"            /* (as felucca.c: SAVE > PROJECT's ACID DEMO) */
+#endif
+#include "../firmware/src/chain_simple.c"         /* (as felucca.c) */
 #include "phrases.h"                              /* (test material: the phrases the firmware no longer ships) */
 
 static int check(const char *what, int ok)
@@ -10069,6 +10074,7 @@ static int test_playhead_line(void)
     return bad;
 }
 
+#ifndef UI_TEST_NO_MAIN                          /* (glo_lanes_test.c: the harness alone) */
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -10186,4 +10192,5 @@ int main(void)
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;
 }
+#endif
 #endif
