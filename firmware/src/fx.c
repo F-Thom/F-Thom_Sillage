@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Effects: per-track DIST insert, then sends into three
  * shared buses (chorus, tempo delay, reverb). Mono buses (HALL with its stereo difference), stereo dry mix. */
-#define DLY_LEN 65536u           /* 1.49 s: 1/4 at 40 BPM fits */
+#define DLY_LEN 40960u           /* (branch effects, the user's: 80 KiB, was 128) 0.93 s: 1/4 at 65 BPM fits; not a power of
+                                  * 2: the lines wrap by a compare (dly_wrap) */
 #define CHO_LEN 2048u
 static int16_t dly_buf[DLY_LEN] __attribute__((section(".pool")));
 static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
@@ -399,6 +400,7 @@ static uint32_t div_samples(uint32_t div)
 /* the delay's TIME (params.c N_DTIME): N_DIV's ten (div_samples), then (Skiff 1.3, from Felucca 1.5.1) the dotted 1/8D
  * 1/16D 1/4D (10, 11, 12: 3/4, 3/8, 3/2 of a quarter); at most DLY_LEN - 1 samples: a long one clamps at slow tempos */
 static const uint8_t DIV_DOT[3] = {2, 3, 1};           /* 3 quarters >> this */
+static inline uint32_t dly_wrap(uint32_t i, uint32_t len) { return i >= len ? i - len : i; }   /* i < 2 len */
 static uint32_t delay_samples(void)
 {
     uint32_t d = (uint32_t)song.g[G_DTIME];
@@ -779,16 +781,16 @@ static __attribute__((noinline)) void dly_mono(const int32_t *in, int32_t *wet, 
 {
     uint32_t i, dl = delay_samples();
     for (i = 0; i < n; i++) {
-        int32_t x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
+        int32_t x = dly_buf[dly_wrap(fx.dly_w + DLY_LEN - dl, DLY_LEN)];   /* (dly_w < DLY_LEN, dl < DLY_LEN) */
         fx.dly_lp += mulq15(x - fx.dly_lp, col);
-        dly_buf[fx.dly_w & (DLY_LEN - 1u)] = (int16_t)clamp((in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
-        fx.dly_w++;
+        dly_buf[fx.dly_w] = (int16_t)clamp((in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
+        fx.dly_w = dly_wrap(fx.dly_w + 1u, DLY_LEN);
         wet[i] += mulq15(x << 1, dmix);
     }
 }
 
 /* (2.5) the DELAY in STEREO and PING (the user's pick: true stereo at half the rate): dly_buf as two lines, the left
- * then the right, at 22.05 kHz as HALL (the same 128 KiB, 1.49 s each; the echoes keep what is below ~10 kHz). The
+ * then the right, at 22.05 kHz as HALL (the same 80 KiB, 0.93 s each; the echoes keep what is below ~10 kHz). The
  * sends, left and right (each track's PAN: mix_part), every other sample, 1 2 1; each line's feedback through its own
  * COLOR low-pass (its coefficient for two samples: 1 - (1 - c)^2). STEREO: each line its own side's send and its own
  * feedback, so an echo stays where its track is panned; PING: the sends' sum into the left, each line fed by the other's
@@ -805,13 +807,13 @@ static inline int32_t mulq15z(int32_t x, int32_t g)     /* x g in Q15, towards 0
 static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32_t *inr, int32_t *wet, int32_t *sd,
                                                  int32_t fb, int32_t col, int32_t dmix)
 {
-    uint32_t i, dl = delay_samples() >> 1, ping = fx.dmode == DM_PING;
+    uint32_t i, dl = delay_samples() >> 1, ping = fx.dmode == DM_PING;   /* (dl < DLY_HALF) */
     int32_t kd = 32768 - (2 * col - ((col * col) >> 15));   /* the low-pass for two samples: (1 - c)^2 of the step left */
     int32_t pl = fx.dpl, pr = fx.dpr, mp = fx.dmp, sp = fx.dsp;
     int16_t *bl = dly_buf, *br = dly_buf + DLY_HALF;
     for (i = 0; i < HL_NC; i++) {
         int32_t xl = (pl + 2 * inl[2u * i] + inl[2u * i + 1u]) >> 2, xr = (pr + 2 * inr[2u * i] + inr[2u * i + 1u]) >> 2;
-        uint32_t w = fx.dly_w & (DLY_HALF - 1u), r = (fx.dly_w - dl) & (DLY_HALF - 1u);
+        uint32_t w = fx.dly_w < DLY_HALF ? fx.dly_w : 0u, r = dly_wrap(w + DLY_HALF - dl, DLY_HALF);
         int32_t yl = bl[r], yr = br[r], m, s;
         pl = inl[2u * i + 1u];
         pr = inr[2u * i + 1u];
@@ -824,7 +826,7 @@ static __attribute__((noinline)) void dly_stereo(const int32_t *inl, const int32
             bl[w] = (int16_t)clamp((xl >> 1) + mulq15z(fx.dly_lp, fb), -32768, 32767);
             br[w] = (int16_t)clamp((xr >> 1) + mulq15z(fx.dly_lpr, fb), -32768, 32767);
         }
-        fx.dly_w++;
+        fx.dly_w = dly_wrap(w + 1u, DLY_HALF);
         yl = mulq15(yl << 1, dmix);
         yr = mulq15(yr << 1, dmix);
         m = (yl + yr) >> 1;
@@ -872,6 +874,8 @@ static __attribute__((noinline)) void dly_clear(uint32_t want)   /* a 32nd of th
         fx.dclr = 0;
         fx.dmode = (uint8_t)want;
         fx.dly_lp = fx.dly_lpr = fx.dpl = fx.dpr = fx.dmp = fx.dsp = 0;
+        fx.dly_w = 0;                                   /* (the new layout's lines from their start: MONO's index may
+                                                         * pass the stereo lines' length) */
     }
 }
 
