@@ -62,8 +62,16 @@ P("/* the diode ladder by cutoff (note n, 1 a semitone; f clamped to 10 Hz .. 14
 P(" * and its k scale (Q16), as ATEK's filt_coeffs */")
 P(arr("ACID_B0", "int32_t", b0s))
 P(arr("ACID_KS", "int32_t", ks))
-P(f"#define ACID_P16_LO {q(p16(313.8152786059267), 256)}   /* CUTOFF 0: 313.8 Hz, pitch16 Q8 */")
-P(f"#define ACID_P16_SPAN {q(p16(2394.411986817546) - p16(313.8152786059267), 256)}   /* .. CUTOFF 127: 2394 Hz */")
+# CUTOFF: the 303's range (Open303: 313.8 .. 2394 Hz) on knob 64..127, and below it 313.8 Hz down to FLOOR on 0..64
+# (C2's cutoff: with the key tracking a note sounds the same distance above it, so the floor is ~2 octaves under the note
+# and the sound fades out there)
+FLOOR = 12.0                                      # (measured: CUTOFF 0 then -33 .. -55 dB, RESO and ENV MOD up; 40 Hz: -8 .. -31)
+LO303, HI303 = p16(313.8152786059267), p16(2394.411986817546)
+P(f"#define ACID_P16_LO {q(p16(FLOOR), 256)}   /* CUTOFF 0: {FLOOR:g} Hz (at C2), pitch16 Q8 */")
+P(f"#define ACID_P16_LOSPAN {q(LO303 - p16(FLOOR), 256)}   /* .. CUTOFF 64: 313.8 Hz, the 303's knob at 0 */")
+P(f"#define ACID_P16_303 {q(LO303, 256)}")
+P(f"#define ACID_P16_SPAN {q(HI303 - LO303, 256)}   /* .. CUTOFF 127: 2394 Hz (the 303's knob at 1) */")
+P("#define ACID_K303 64   /* CUTOFF from which the 303's range starts (Open303's mappings see 0 below it) */")
 
 # the filter envelope's decay a block, by DECAY (the schematic's 200 ms .. 2.5 s, as tau), Q30
 T2T = 2.302585093
@@ -85,7 +93,7 @@ def hpx(fc, fs):
 
 
 P("/* the ATEK oscillator's edges (saw reset 20 us, square slew 5 us) and droops (15 Hz, 60 Hz); the pre-filter high-pass")
-P(" * (44.5 Hz, b0 = (1 + x) / 2, a1 = x), the feedback's high-pass (150 Hz): at ACID_OS x FS; the output's (24.2 Hz) at FS. Q30 */")
+P(" * (44.5 Hz, b0 = (1 + x) / 2, a1 = x): at ACID_OS x FS; the output's (24.2 Hz) at FS. Q30 */")
 P(f"#define ACID_A_LP_SAW {q(1 - math.exp(-2 * math.pi * min(1 / (2 * math.pi * 20e-6), 0.45 * FSO) / FSO), Q30)}")
 P(f"#define ACID_A_LP_SQ {q(1 - math.exp(-2 * math.pi * min(1 / (2 * math.pi * 5e-6), 0.45 * FSO) / FSO), Q30)}")
 P(f"#define ACID_A_HP_SAW {q(hpx(15.0, FSO), Q30)}")
@@ -108,7 +116,14 @@ P(f"#define ACID_N_B0 {q(sc, 1 << 28)}")
 P(f"#define ACID_N_B1 {q(-2 * cs * sc, 1 << 28)}")
 P(f"#define ACID_N_A1 {q(2 * cs * sc, 1 << 28)}")
 P(f"#define ACID_N_A2 {q((alpha - 1) * sc, 1 << 28)}")
-P(f"#define ACID_FB_HP {q(hpx(150.0, FSO), Q30)}")
+# the feedback's high-pass (ATEK 150 Hz): 150 Hz from a cutoff of 313.8 Hz up (the 303's lowest knob), below it the
+# same ratio to the cutoff, so the resonance keeps its 303 strength down to CUTOFF's bottom (else it dies under ~150 Hz)
+fbhp = []
+for n in range(136):
+    fc = max(10.0, 440.0 * 2 ** ((n - 69) / 12.0))
+    fbhp.append(q(hpx(150.0 * min(1.0, fc / 313.8152786059267), FSO), Q30))
+P("/* the feedback's high-pass by cutoff (note n, as ACID_B0): 150 Hz at and above 313.8 Hz, 0.478 x the cutoff below; Q30 */")
+P(arr("ACID_FB_HP", "int32_t", fbhp))
 
 P("/* DRIVE 0..127: the ladder's input gain 1 .. 4 (ATEK's 0, +6, +12 dB; 64 its default +6 dB), Q16 */")
 P(arr("ACID_DRIVE", "uint32_t", [q(2 ** (k / 63.5), Q16) for k in range(128)]))

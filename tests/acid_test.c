@@ -6,6 +6,11 @@
  *              after a note or a tie, its note; nothing written past LEN; over 300 lines the shares of notes, ties,
  *              accents and slides in their ranges.
  *   engine     the ACID DEMO line through the sequencer, mixer and effects: its level, no clipping, silent after STOP.
+ *   filter     ACID CLASSIC held, 0.1 .. 0.5 s: CUTOFF 0 (12 Hz at C2, the key tracking's floor) 30 dB under its own
+ *              CUTOFF on C2, C4, C5, RESO and ENV MOD at its values; with the key tracking the resonance as strong on
+ *              every note (RESO 127 against 0, ENV MOD 0, C2..C5 at each semitone: a spread under 4 dB, the 303's own
+ *              was 11..18); no DC under a held note with the filter shut (the output notch's remainder: its floor
+ *              made a slow -500 .. -950 there, under every note).
  *   demo       acid_demo.c: the project (BPM, engines, preset, LEGATO, LEN, the drum lanes), its save to a slot and
  *              load back; the settings' mark (acid_demo_seen) through a save and load, 0 in an older record.
  * The sound against ATEK303's own float voice was checked during the port (design/ACID.md, "How it was checked"),
@@ -74,6 +79,38 @@ static int ed_flash_stop(void) { return transport_busy(); }
 #include "../firmware/src/chain_simple.c"         /* (felucca.c's, which ui.c calls) */
 #include "../firmware/src/acid_gen.c"
 #include "../firmware/src/acid_demo.c"
+
+/* ACID CLASSIC on track 1, CUTOFF cut, RESO res (-1: the preset's), ENV MOD em (-1: the preset's), DRIFT off, no sends:
+ * note held, the voices' sum 0.1 .. 0.5 s: its power in dB, its mean in *mean */
+static double acid_held(int cut, int res, int em, int note, double *mean)
+{
+    static int32_t b[CTL];
+    double sq = 0, sum = 0;
+    uint32_t i, k, n = 0;
+    memset(trk, 0, sizeof trk);
+    host_tracks_init();
+    host_preset(&trk[0], ENGI_ACID, 0);
+    memset(acid_of(&trk[0]), 0, sizeof(acid_part_t));   /* (from rest: no tail of the note before) */
+    trk[0].p[P_E1] = (int16_t)cut;
+    if (res >= 0)
+        trk[0].p[P_E2] = (int16_t)res;
+    if (em >= 0)
+        trk[0].p[P_E3] = (int16_t)em;
+    trk[0].p[P_E7] = 0;
+    trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    trk_note_on(&trk[0], (uint32_t)note, 100);
+    for (i = 0; i < FS / 2u; i += CTL) {
+        memset(b, 0, sizeof b);
+        track_render(&trk[0], b, CTL);
+        for (k = 0; i >= FS / 10u && k < CTL; k++, n++) {
+            sq += (double)b[k] * b[k];
+            sum += b[k];
+        }
+    }
+    if (mean)
+        *mean = sum / n;
+    return 10.0 * log10(sq / n + 1e-9);
+}
 
 static int check(const char *what, int ok)
 {
@@ -290,6 +327,29 @@ int main(void)
         rc = settings_import(&t2, sizeof t2);
         bad += check("the first power-on's mark: kept through a settings save and load; 0 in an older record",
                      ok && rc == 1 && acid_demo_seen == 0);
+    }
+
+    /* ---- the filter: CUTOFF's floor, the key tracking, no DC ---- */
+    {
+        static const int notes[3] = {36, 60, 72};
+        double fade = 1e9, lo = 1e9, hi = -1e9, dc = 0, m;
+        int k, note, cut = ACID_PRESETS[0].e[1];
+        for (k = 0; k < 3; k++) {
+            double d = acid_held(cut, -1, -1, notes[k], 0) - acid_held(0, -1, -1, notes[k], 0);
+            fade = d < fade ? d : fade;
+            acid_held(0, 0, 0, notes[k], &m);        /* (the filter shut: what is left is the DC) */
+            dc = fabs(m) > dc ? fabs(m) : dc;
+        }
+        for (note = 36; note <= 72; note++) {
+            double d = acid_held(cut, 127, 0, note, 0) - acid_held(cut, 0, 0, note, 0);
+            lo = d < lo ? d : lo;
+            hi = d > hi ? d : hi;
+        }
+        printf("acid: CUTOFF 0 at least %.1f dB under ACID CLASSIC's; the resonance's spread C2..C5 %.1f dB; "
+               "the largest mean %.1f\n", fade, hi - lo, dc);
+        bad += check("CUTOFF 0 fades out: 30 dB under ACID CLASSIC's CUTOFF on C2, C4, C5", fade > 30.0);
+        bad += check("the key tracking: RESO as strong on every note C2..C5 (spread under 4 dB)", hi - lo < 4.0);
+        bad += check("no DC under a held note, the filter shut (mean under 60: the notch's floor made -500 .. -950)", dc < 60.0);
     }
     printf(bad ? "ACID TEST FAILED\n" : "acid test passed\n");
     return bad != 0;

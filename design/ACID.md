@@ -58,6 +58,24 @@ block (32 samples), not every sample. The ladder runs at **2x** oversampling (`A
 script; 1, 2 or 4). Result: ~550 host instructions a sample (FAT + DRIFT: 720), about 3–4 ANALOG voices.
 No divide in the per-sample loop: on the pi32v2 even a signed `/ 2` is a hardware divide (use shifts).
 
+**CUTOFF reaches below the 303, and follows the key** (2026-12-18, the user's request). The 303's own range,
+313.8 .. 2394 Hz (Open303's mapping), is CUTOFF 64..127; 0..64 goes on down to 12 Hz, where the sound fades
+out (32 to 55 dB under ACID CLASSIC's CUTOFF). Open303's envelope and ENV MOD formulas see the 303 knob at 0
+below 64, so the 303 range plays as before; the presets' CUTOFF values were moved to the new scale (64 + x
+63 / 127), within a quarter semitone. The cutoff then follows the played note at 100 %, from C2 (where the
+generator writes): a 303 has no key tracking, so a fixed cutoff screams on one note and nearly vanishes on the
+next one (measured, RESO 127 against 0 over C2..C5: an 11..18 dB spread; now ~2 dB). It is also why the floor
+is 12 Hz and not the 40 Hz first asked for: with the tracking, CUTOFF 0 sits two octaves under every note
+(12 Hz for C2, ~40 Hz around A3, 48 Hz for C4); 40 Hz at C2 left the sound 8 to 31 dB down, not gone. Below
+313.8 Hz the feedback's 150 Hz high-pass follows the cutoff down (0.478 x), so the resonance keeps its strength
+at the bottom. `ACID_KEYTRACK` (eng_acid.c, /256) is the amount; LFO / matrix FILTER moves the cutoff in the
+303 range's knob steps. Upper notes of a line now come out brighter than on a 303.
+
+**The output notch keeps its remainder.** ATEK's 7.5 Hz notch has its poles by DC: an error inside it comes out
+x 874,000 there. The first port floored its sum, which built a DC of -0.044 of full scale under every note,
+shaped by the amp into a slow subsonic thump (and the floor CUTOFF 0 couldn't go under). The remainder of each
+sample's shift now goes into the next one (error feedback): the DC is gone.
+
 **Slides and accents** use Sillage's own steps: `SF_SLIDE` plays legato into the next note (the presets set
 VOICE LEGATO), `SF_ACCENT` is velocity 127 (ACID's accent is velocity above 110).
 
@@ -104,7 +122,7 @@ ACID's per-track state lives in the existing engine memory union (no new RAM).
 - **`tests/acid_test.c`** (in `tests/run_tests.sh`): golden lines for seeds 1, 2, 42; scale, range, ties and LEN
   over 200 lines; the shares of notes / ties / accents / slides over 300; the demo project, its sound through
   the whole mix (level, no clipping, silence after STOP), its save and load; the power-on mark through the
-  settings. A change of the generator on purpose: `ACID_GOLDEN=1` prints the new hashes.
+  settings; CUTOFF 0's fade (30 dB), the resonance's spread over C2..C5 (under 4 dB), no DC with the filter shut. A change of the generator on purpose: `ACID_GOLDEN=1` prints the new hashes.
 - **`tests/regress.c`**: the 16 ACID presets render clean (its health checks); no other preset's render changed.
 - **On the unit** (2026-12-17, the user): plays without artefacts on a project that isn't crowded.
   Not measured yet: ACID's real CPU cost on the FM-1 in a full project.

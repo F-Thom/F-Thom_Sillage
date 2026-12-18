@@ -18,7 +18,10 @@
  * Departures, on purpose (CPU: ATEK's float voice costs ~2,000 host instructions a sample):
  *   - 2x oversampling (ATEK 4x) and a two-sample average to come down (ATEK: a 12th-order elliptic);
  *   - the cutoff, its envelopes and the drift once a block (32 samples, 0.73 ms; ATEK: every sample / 16 samples);
- *   - TUNE is Sillage's (the track's, the global one), not ATEK's 400..480 Hz knob.
+ *   - TUNE is Sillage's (the track's, the global one), not ATEK's 400..480 Hz knob;
+ *   - CUTOFF: the 303's range on 64..127, then down to 12 Hz on 0..64 (the sound fades out); the cutoff follows the key
+ *     (100 %, from C2), so the resonance sits on the same harmonic whatever the note; below the 303's lowest cutoff the
+ *     feedback's high-pass follows it down (else the resonance dies under ~150 Hz).
  * Units: signals Q24 (1.0 = 2^24), the ladder in units of its diodes' VT (ATEK's volts / 1.2); coefficients Q30.
  * State: the part's shared engine area (engines.c eng_mem), one voice a part (.poly 1). */
 #include "acid_tables.h"
@@ -36,7 +39,7 @@ typedef struct {
     int32_t lp_saw2, lp_sq2, hs2_x, hq2_x;
     int32_t pk0, pk1, pk2;                                         /* pink noise */
     int32_t y1, y2, y3, y4, fbhp, fbprev, h1x, h1y, h2x, h2y;      /* the ladder; the high-passes */
-    int32_t apx, apy, nx1, nx2, ny1, ny2;                          /* the output's all-pass and notch */
+    int32_t apx, apy, nx1, nx2, ny1, ny2, ne;                      /* the output's all-pass and notch (ne: its remainder) */
     int32_t main, rc2, ampy, amps, accg, accf, accs, mdec;         /* the envelopes, the accent */
     int32_t slew, tgt, dp, dc;                                     /* pitch (pitch16 Q8), the drift */
     uint8_t live, ampon, racc, note;
@@ -88,7 +91,7 @@ static void acid_start(acid_part_t *a, const track_t *t, uint32_t note, int acc,
             a->lp_saw2 = a->lp_sq2 = a->hs2_y = a->hs2_x = a->hq2_y = a->hq2_x = 0;
             a->y1 = a->y2 = a->y3 = a->y4 = a->fbhp = a->fbprev = 0;
             a->h1x = a->h1y = a->h2x = a->h2y = 0;
-            a->apx = a->apy = a->nx1 = a->nx2 = a->ny1 = a->ny2 = 0;
+            a->apx = a->apy = a->nx1 = a->nx2 = a->ny1 = a->ny2 = a->ne = 0;
             a->ph = a->ph2 = a->phs = 0;
             a->amps = 0;
         }
@@ -189,11 +192,11 @@ static __attribute__((noinline)) int32_t acid_layer(acid_part_t *a, const acid_o
 }
 
 /* the ladder at the oversampled rate (ATEK filt_sample), in VT units: in -> out */
-typedef struct { int32_t b0, cb0, k, gc2, drive; } acid_flt_t;
+typedef struct { int32_t b0, cb0, k, gc2, drive, fbhp; } acid_flt_t;
 static inline int32_t acid_ladder(acid_part_t *a, const acid_flt_t *f, int32_t in)
 {
     int32_t fb = amul(f->k, atanh24(a->y4)), x;
-    a->fbhp = acoef(a->fbhp + fb - a->fbprev, ACID_FB_HP);
+    a->fbhp = acoef(a->fbhp + fb - a->fbprev, f->fbhp);
     a->fbprev = fb;
     x = amul(f->drive, in) - a->fbhp;
     a->y1 += acoef(atanh24(x - a->y1 + a->y2), f->cb0);
@@ -206,10 +209,19 @@ static inline int32_t acid_ladder(acid_part_t *a, const acid_flt_t *f, int32_t i
 }
 
 /* the block's control side: cutoff, filter, amplitude (ATEK update_params and at_render's per-sample control) */
+/* key tracking: the cutoff follows the note by ACID_KEYTRACK / 256 (C2, where the generator writes, unchanged), so the
+ * resonance sits on the same harmonic whatever the note (the 303 has none: there a fixed cutoff screams on one note and
+ * misses the next). Measured (RESO 127 against 0, ENV MOD 0, C2..C5): the resonance's level spread 11..18 dB note to note
+ * without, 2..6 dB at 75 %, ~2 dB at 100 % */
+#ifndef ACID_KEYTRACK
+#define ACID_KEYTRACK 256
+#endif
+#define ACID_KT_REF (36 * 16)                     /* C2, pitch16 (ACID_P16_LO's floor is C2's) */
 static void acid_control(acid_part_t *a, const track_t *t, const vmod_t *m, acid_flt_t *f, int32_t *amp1)
 {
     const int16_t *p = t->p;
-    int32_t c = p[P_E1] * (AQ / 127), res = p[P_E2] * (AQ / 127), x = p[P_E3] * (AQ / 127), e, scaler, offset;
+    int32_t k = clamp(p[P_E1], 0, 127), res = p[P_E2] * (AQ / 127), x = p[P_E3] * (AQ / 127), e, scaler, offset;
+    int32_t c = k > ACID_K303 ? (k - ACID_K303) * (AQ / (127 - ACID_K303)) : 0;   /* the 303's CUTOFF (0 below its range) */
     int32_t tmp, expo, cut, i, fr, b0, ks, g, drift = clamp(p[P_E7], 0, 3);
     static const int32_t CUT_DRIFT[4] = {0, AQF(0.015), AQF(0.045), AQF(0.10)};
     e = amul(amul(x, x), x);                      /* the env mod pot: log (x^3) */
@@ -220,8 +232,10 @@ static void acid_control(acid_part_t *a, const track_t *t, const vmod_t *m, acid
     tmp = a->accg ? a->main : 0;                  /* the accent's RC */
     a->rc2 = tmp + acoef(a->rc2 - tmp, ACID_RC2);
     expo = amul(scaler, a->main - offset) + amul(a->accg, a->rc2);   /* octaves */
-    cut = ACID_P16_LO + amul(c, ACID_P16_SPAN) + (int32_t)(((int64_t)expo * (192 * 256)) >> 24)   /* pitch16 Q8 */
-          + (m->cutoff * (ACID_P16_SPAN / 127) >> 8);                /* LFO / matrix FILTER: CUTOFF's steps */
+    cut = (k >= ACID_K303 ? ACID_P16_303 + amul(c, ACID_P16_SPAN) : ACID_P16_LO + ACID_P16_LOSPAN / ACID_K303 * k)
+          + (int32_t)(((int64_t)expo * (192 * 256)) >> 24)          /* pitch16 Q8 */
+          + (m->cutoff * (ACID_P16_SPAN / (127 - ACID_K303)) >> 8)   /* LFO / matrix FILTER: CUTOFF's steps (the 303's) */
+          + ((a->slew - (ACID_KT_REF << 8)) * ACID_KEYTRACK >> 8);   /* key tracking, from C2 (the slide's pitch) */
     if (drift)
         cut += amul(amul(a->dc, CUT_DRIFT[drift]), 70910);   /* log2(1 + x): 1.4427 x octaves */
     cut = clamp(cut >> 4, 0, 134 << 8);           /* semitones Q8 */
@@ -230,6 +244,7 @@ static void acid_control(acid_part_t *a, const track_t *t, const vmod_t *m, acid
     b0 = ACID_B0[i] + (int32_t)(((int64_t)(ACID_B0[i + 1] - ACID_B0[i]) * fr) >> 8);
     ks = ACID_KS[i] + (int32_t)(((int64_t)(ACID_KS[i + 1] - ACID_KS[i]) * fr) >> 8);
     f->b0 = b0;
+    f->fbhp = ACID_FB_HP[i + (fr >> 7)];          /* (the nearest semitone's) */
     f->cb0 = (int32_t)(((int64_t)b0 * 30037) >> 14);   /* the capacitor ratio 33 / 18 */
     g = (int32_t)(((int64_t)ks * 986895) >> 16);  /* the gain compensation (ATEK filt_coeffs): ks x 256 / 17, no divide */
     g = amul(g - AQ, res) + AQ;
@@ -314,8 +329,12 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             a->h2x = s;
             a->h2y = y;
             s = y;
-            y = (int32_t)(((int64_t)ACID_N_B0 * (s + a->nx2) + (int64_t)ACID_N_B1 * a->nx1 + (int64_t)ACID_N_A1 * a->ny1 +
-                           (int64_t)ACID_N_A2 * a->ny2) >> 28);
+            {                                         /* (its poles sit by DC: an error inside comes out x 874,000 */
+                int64_t acc = (int64_t)ACID_N_B0 * (s + a->nx2) + (int64_t)ACID_N_B1 * a->nx1 +   /* there; the floor */
+                              (int64_t)ACID_N_A1 * a->ny1 + (int64_t)ACID_N_A2 * a->ny2 + a->ne; /* made -0.044 of DC, */
+                y = (int32_t)(acc >> 28);                                     /* a thump under every note: so the */
+                a->ne = (int32_t)(acc - ((int64_t)y << 28));                  /* remainder goes into the next sample) */
+            }
             a->nx2 = a->nx1;
             a->nx1 = s;
             a->ny2 = a->ny1;
@@ -331,25 +350,25 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 }
 
 /* the sounds: ATEK303's ACID CLASSIC, then the 15 factory presets of the ATEK303 1.6.1 (Javier's, from his FM-1), their
- * knobs x 127; their drive pedal as DIST, chorus / delay / reverb mixes as the sends. DRIVE +6 dB, DRIFT SUBTL (ATEK's) */
+ * knobs x 127 (CUTOFF: 64 + x 63, the 303's range on the knob's upper half); their drive pedal as DIST, chorus / delay / reverb mixes as the sends. DRIVE +6 dB, DRIFT SUBTL (ATEK's) */
 #define ACID_P(nm, w, c, r, em, d, ac, fx) {nm, {w, c, r, em, d, ac, 64, 1}, {0, 0, 127, 0}, 0, 1, fx, TAG(PT_BASS)}
 static const preset_t ACID_PRESETS[] = {
-    ACID_P("ACID CLASSIC", 0, 38, 99, 79, 48, 89, FX(0, 0, 23, 10)),
-    ACID_P("COSMIC TRAX", 0, 19, 121, 23, 64, 76, FX(0, 5, 46, 13)),
-    ACID_P("MELTED BOX", 0, 23, 127, 53, 28, 65, FX(40, 22, 41, 23)),
-    ACID_P("ELEC PULSE", 0, 5, 127, 53, 28, 65, FX(60, 46, 41, 23)),
-    ACID_P("ACID TRAX", 0, 36, 104, 84, 43, 91, FX(60, 0, 13, 13)),
-    ACID_P("DUB ACID", 0, 0, 0, 127, 0, 76, FX(0, 5, 18, 1)),
-    ACID_P("HYPER BLOB", 13, 50, 89, 119, 64, 122, FX(0, 19, 41, 19)),
-    ACID_P("FUZZY SNAKE", 13, 18, 24, 46, 64, 122, FX(80, 108, 17, 9)),
-    ACID_P("SPACE MELT", 13, 33, 89, 64, 89, 64, FX(0, 44, 38, 44)),
-    ACID_P("LASER PULSE", 0, 51, 122, 70, 64, 65, FX(40, 22, 41, 23)),
-    ACID_P("BUBBLE ZAP", 13, 48, 94, 116, 0, 89, FX(0, 5, 9, 1)),
-    ACID_P("BENT LINE", 0, 8, 93, 8, 127, 127, FX(0, 5, 18, 1)),
-    ACID_P("SQUELCH GOO", 0, 25, 0, 50, 0, 76, FX(0, 5, 18, 1)),
-    ACID_P("SNAKE SMILE", 2, 29, 127, 0, 127, 127, FX(0, 5, 34, 1)),
-    ACID_P("ACIDTRAK", 0, 76, 121, 23, 64, 76, FX(0, 5, 46, 13)),
-    ACID_P("MELODIEE202", 0, 65, 123, 88, 117, 80, FX(0, 5, 46, 13)),
+    ACID_P("ACID CLASSIC", 0, 83, 99, 79, 48, 89, FX(0, 0, 23, 10)),
+    ACID_P("COSMIC TRAX", 0, 73, 121, 23, 64, 76, FX(0, 5, 46, 13)),
+    ACID_P("MELTED BOX", 0, 75, 127, 53, 28, 65, FX(40, 22, 41, 23)),
+    ACID_P("ELEC PULSE", 0, 66, 127, 53, 28, 65, FX(60, 46, 41, 23)),
+    ACID_P("ACID TRAX", 0, 82, 104, 84, 43, 91, FX(60, 0, 13, 13)),
+    ACID_P("DUB ACID", 0, 64, 0, 127, 0, 76, FX(0, 5, 18, 1)),
+    ACID_P("HYPER BLOB", 13, 89, 89, 119, 64, 122, FX(0, 19, 41, 19)),
+    ACID_P("FUZZY SNAKE", 13, 73, 24, 46, 64, 122, FX(80, 108, 17, 9)),
+    ACID_P("SPACE MELT", 13, 80, 89, 64, 89, 64, FX(0, 44, 38, 44)),
+    ACID_P("LASER PULSE", 0, 89, 122, 70, 64, 65, FX(40, 22, 41, 23)),
+    ACID_P("BUBBLE ZAP", 13, 88, 94, 116, 0, 89, FX(0, 5, 9, 1)),
+    ACID_P("BENT LINE", 0, 68, 93, 8, 127, 127, FX(0, 5, 18, 1)),
+    ACID_P("SQUELCH GOO", 0, 76, 0, 50, 0, 76, FX(0, 5, 18, 1)),
+    ACID_P("SNAKE SMILE", 2, 78, 127, 0, 127, 127, FX(0, 5, 34, 1)),
+    ACID_P("ACIDTRAK", 0, 102, 121, 23, 64, 76, FX(0, 5, 46, 13)),
+    ACID_P("MELODIEE202", 0, 96, 123, 88, 117, 80, FX(0, 5, 46, 13)),
 };
 
 static const engine_t ENG_ACID = {
@@ -357,7 +376,7 @@ static const engine_t ENG_ACID = {
     .page_title = {"303", "MORE"},
     .edit = {
         {"WAVE", N_ACID_WAVE, 0, 13, 0, F_ENUM, 0},
-        {"CUTOFF", 0, 0, 127, 45, F_PCT, 0},
+        {"CUTOFF", 0, 0, 127, 86, F_PCT, 0},   /* (64: 313.8 Hz, the 303 knob's bottom; 0: 12 Hz at C2) */
         {"RESO", 0, 0, 127, 64, F_PCT, 0},
         {"ENV MOD", 0, 0, 127, 64, F_PCT, 0},
         {"DECAY", 0, 0, 127, 51, F_PCT, 0},
