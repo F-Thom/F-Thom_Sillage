@@ -5,9 +5,9 @@
  * one toggles that lane (eng_drum.c drum_mute, as EDIT's black keys do). Every DRUM track alike; the whole track's
  * SOLO (its white neighbour, the black key not held) and MUTE (a tap of the black key) as before.
  *
- * The black key's hold: a melodic track is cut from the press, as before. A DRUM track plays on while its lanes are
- * picked: it is cut only once held past MENU's HOLD with no lane key pressed (as PERFORM's hold); a lane key ends the
- * cut, and the key's let-go then toggles nothing. Included by ui_layer.c after mk (its black keys' state). */
+ * The black key's hold: a melodic track is cut from the press, as before. A DRUM track is never cut by it (the user's:
+ * a long press only opens its lanes); a tap still toggles its MUTE, a let-go after a lane key toggles nothing.
+ * Included by ui_layer.c before layer_glo (mk: its black keys' state). */
 
 static uint8_t gl_used;                                 /* a lane key pressed while this track's black key is held */
 
@@ -52,7 +52,6 @@ static int gl_key(uint32_t k)
         return 1;                                       /* (the other whites do nothing meanwhile) */
     drum_mute[t] ^= (uint8_t)(1u << l);
     gl_used |= (uint8_t)(1u << t);
-    mk.cut &= (uint8_t)~(1u << t);                     /* (hearing the lanes) */
     ui_say(drum_lane_name(&trk[t], l), (drum_mute[t] >> l) & 1u ? " MUTED" : " ON");
     ui.force = 1;
     return 1;

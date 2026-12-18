@@ -34,13 +34,16 @@ int main(void)
         key_down(black(3)); frame();
         ok &= !trk_cut(3);
         frames(hold + 64u);
-        ok &= trk_cut(3);
+        ok &= !trk_cut(3) && !trk[3].p[P_MUTE];                       /* (a long press alone: no reaction) */
+        key_up(black(3)); frame();
+        ok &= !trk_cut(3) && !trk[3].p[P_MUTE];
+        key_down(black(3)); frame();
         key_down(white(2)); frame(); key_up(white(2)); frame();
-        ok &= !trk_cut(3) && drum_mute[3] == 0x83u;                   /* (a lane key: the cut ends) */
+        ok &= !trk_cut(3) && drum_mute[3] == 0x83u;
         key_up(black(3)); frame();
         btn_up(B_GLO); frame();
         drum_mute[3] = 0;
-        bad += check("  a tap: T4 MUTE as before; held past HOLD alone: cut; a lane key then: heard", ok && !trk_cut(3) &&
+        bad += check("  a tap: T4 MUTE as before; held past HOLD alone: no reaction (no cut, no MUTE)", ok && !trk_cut(3) &&
                      !trk[3].p[P_MUTE]);
     }
     {   /* a melodic track (T2) as before: cut from the press, a tap its MUTE */

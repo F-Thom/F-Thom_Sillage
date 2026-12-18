@@ -73,8 +73,8 @@ one dim; the LEDs: a lane sounding lit, a muted one breathes.
 
 The rest of GLO is unchanged: a tap of the black key mutes the whole track, its white neighbour SOLOs the whole
 track (the black key not held). One difference for DRUM tracks: a held black key cut the track from the press;
-now a DRUM track plays on while its lanes are picked, and is cut only when held past MENU's HOLD with no lane key
-pressed (as PERFORM's hold). After a lane key, letting go of the black key toggles nothing. Melodic tracks as before.
+now a DRUM track's black key held never cuts it, however long (the user's, after trying a cut past HOLD: a long
+press must do nothing but open the lanes). After a lane key, letting go of the black key toggles nothing. Melodic tracks as before.
 
 Hooks in `ui_layer.c`: `mute_keys` (the deferred cut, no toggle after a lane key), `layer_key` (the white keys),
 `layer_leds`, `layer_glo` (the map) and the map's signature. Test: `tests/glo_lanes_test.c`, on `ui_test.c`'s harness

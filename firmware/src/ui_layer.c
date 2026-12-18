@@ -657,7 +657,7 @@ static void mute_keys(uint32_t l, uint32_t keys)
 #if SILLAGE_GLO_LANES
             gl_used &= (uint8_t)~b;
 #endif
-            if (l == LAYER_GLO && !gl_defer(p))         /* ((effects) a DRUM track: from HOLD, glo_lanes.c) */
+            if (l == LAYER_GLO && !gl_defer(p))         /* ((effects) a DRUM track: never, glo_lanes.c) */
                 mk.cut |= (uint8_t)b;
         } else if ((mk.dn & b) && !((kb_layer >> k) & 1u)) {   /* let go: a tap toggles it */
             mk.dn &= (uint8_t)~b;
@@ -666,9 +666,8 @@ static void mute_keys(uint32_t l, uint32_t keys)
                 mute_switch(p);
             else if (now - mk.t0[p] < hold && !(gl_used & b))   /* ((effects) not after a lane key) */
                 trk[p].p[P_MUTE] = (int16_t)!trk[p].p[P_MUTE];
-        } else if ((mk.dn & b) && (mk.l[p] == LAYER_PERF || (mk.l[p] == LAYER_GLO && gl_defer(p) && !(gl_used & b))) &&
-                   now - mk.t0[p] >= hold) {
-            mk.cut |= (uint8_t)b;                       /* (PERFORM, (effects) GLO's DRUM track: a hold cuts from here) */
+        } else if ((mk.dn & b) && mk.l[p] == LAYER_PERF && now - mk.t0[p] >= hold) {
+            mk.cut |= (uint8_t)b;                       /* (PERFORM: a hold cuts from here) */
         }
     }
     perf_cut = mk.cut;
