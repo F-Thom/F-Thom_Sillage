@@ -656,10 +656,17 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
     }
 }
 
+#if SILLAGE_REV_PLATE
+#include "rev_plate.c"                                   /* (branch effects) PLATE: the reverb's one model */
+#endif
 /* the reverb's buffers and states to silence (the model changed) */
 static void rev_clear(void)
 {
     uint32_t i;
+#if SILLAGE_REV_PLATE
+    rev_plate_clear();                                  /* ((branch effects) the plate's; ROOM's buffers not built) */
+    return;
+#endif
     for (i = 0; i < sizeof rev_comb / 2u; i++)
         rev_comb[i] = 0;
     for (i = 0; i < sizeof rev_u.ap / 2u; i++)          /* (int16: 997 of them, an odd count the int32 view misses one of) */
@@ -678,6 +685,11 @@ static void rev_hall(const int32_t *in, int32_t *out, uint32_t n)
 
 static void rev_model_raw(uint32_t m, const int32_t *rev_in, int32_t *out, uint32_t n)   /* G_RTYPE m, added to out */
 {
+#if SILLAGE_REV_PLATE
+    (void)m;
+    rev_plate(rev_in, out, n);                          /* ((branch effects) PLATE, whatever TYPE a project holds) */
+    return;
+#endif
     if (m == 1u)
         rev_spring(rev_in, out, n);
     else if (m == 3u)
@@ -964,7 +976,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         dly_stereo(dly_in, dly_inr, wet, sd, fb, col, dmix);
     else                                                /* MONO, as before) */
         dly_mono(dly_in, wet, n, fb, col, dmix);
-    rt = clamp(song.g[G_RTYPE], 0, 3);
+    rt = SILLAGE_REV_PLATE ? 0 : clamp(song.g[G_RTYPE], 0, 3);   /* ((branch effects) one model: never a switch) */
     hl.side = 0;
     if (rt != fx.rtype)
         rev_switch(rev_in, wet, n, rt);

@@ -44,6 +44,12 @@
                                   * SEQ TOOLS G4 on a melodic track: ACID, a new 303 line (acid_gen.c) */
 #endif
 
+#ifndef SILLAGE_REV_PLATE
+#define SILLAGE_REV_PLATE 1      /* (branch effects) the reverb: DUB-1's Dattorro plate (rev_plate.c), long, in place of ROOM,
+                                  * SPRING, HALL and STADIUM; GLO > REVERB: DECAY DAMP FILTER PRE-DELAY (FILTER: G_RTONE,
+                                  * unused before: 0 flat, below a low-pass, above a high-pass) */
+#endif
+
 /* ---- MIDI ---- */
 #ifndef SILLAGE_CHORD_MIDI
 #define SILLAGE_CHORD_MIDI 1     /* chord keys (SCL > CHORD) on a MONO / LEGATO / UNISON track: the whole chord is played,

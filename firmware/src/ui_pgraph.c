@@ -83,9 +83,11 @@ static void graph_delay(uint16_t c)
 static void graph_reverb(uint16_t c)
 {
     static const uint8_t ER[5] = {84, 60, 72, 46, 52};
-    int32_t hall = song.g[G_RTYPE] >= 2;
-    const char *label = song.g[G_RTYPE] == 3 ? "STADIUM" : hall ? "HALL" : "ROOM";
-    int32_t i, x, e = 32768, len = (40 + song.g[G_RDAMP] * 144 / 127) * (hall ? 2 : 1), k = 32768 - 98304 / len;
+    int32_t hall = SILLAGE_REV_PLATE || song.g[G_RTYPE] >= 2;   /* ((branch effects) PLATE: long, its FILTER named */
+    const char *label = SILLAGE_REV_PLATE ? (song.g[G_RTONE] < 0 ? "PLATE  LP" : song.g[G_RTONE] > 0 ? "PLATE  HP" : "PLATE")
+                        : song.g[G_RTYPE] == 3 ? "STADIUM" : hall ? "HALL" : "ROOM";
+    int32_t i, x, e = 32768, len = (40 + song.g[SILLAGE_REV_PLATE ? G_RSIZE : G_RDAMP] * 144 / 127) * (hall ? 2 : 1),
+            k = 32768 - 98304 / len;
     int32_t dim = 0;
     int32_t bottom = (int32_t)cv_h - 12;
     int32_t amp = cur_page()->graph == GR_FXREV ? TSEL->p[P_REV] : 127, hmax = 84 * amp / 127;   /* ((2.5) FX >
@@ -108,7 +110,7 @@ static void graph_reverb(uint16_t c)
             for (r = 0; r < 6; r++)
                 e = e * k >> 15;
         }
-        if (song.g[G_RTYPE] == 1) {
+        if (!SILLAGE_REV_PLATE && song.g[G_RTYPE] == 1) {
             for (x = 64; x <= 222; x += 6)
                 cr_ch(x, 17, &AF_S, '~', T_MID);
             pg_text(12, 17, "SPRING", T_MID);
@@ -141,7 +143,7 @@ static void graph_reverb(uint16_t c)
         }
         e = e * k >> 15;
     }
-    if (song.g[G_RTYPE] == 1) {
+    if (!SILLAGE_REV_PLATE && song.g[G_RTYPE] == 1) {
         pg_text(12, 17, "SPRING", T_MID);
         for (x = 64; x <= 228; x++)
             cv_pset(x, 13 + sine_i((uint32_t)(x - 64) * 0x0D000000u) * 3 / 32768, T_MID);
