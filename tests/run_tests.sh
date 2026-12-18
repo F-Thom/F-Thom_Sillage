@@ -359,6 +359,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "full backup: CRC before writes, stale runtime, USB reset / timeout, malformed objects; (2.0) OLD FORMAT slots backed up" "$OUT/backup_test"
     $CC -w $LEGACY -Ibuild/gen -Ifirmware/src -o "$OUT/backup_test_legacy" tests/backup_test.c -lm
     run "full backup, the converter's build (FELUCCA_LEGACY): older projects, 1.0's FM6 bank, SKF2" "$OUT/backup_test_legacy"
+    if grep -q 'define SILLAGE_ENG_ACID 1' firmware/src/sillage_features.h; then   # (branch ACID: design/ACID.md)
+        $CC -w -DSILLAGE_BLE=0 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/acid_test" tests/acid_test.c -lm
+        run "ACID: the generator's lines (golden, scale, ties, LEN, shares), the demo project, its sound, save, the power-on mark" "$OUT/acid_test"
+    fi
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/conv_test" tests/conv_test.c -lm
     mkdir -p "$OUT/conv"
     run "(2.0) the converter (web/conv/conv.c): archives of before -> SKF4 and presets v6; a fresh unit plays them" \

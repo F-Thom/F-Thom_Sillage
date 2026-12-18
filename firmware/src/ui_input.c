@@ -1954,7 +1954,8 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_SLOTS && slot == 2u) {            /* ((2.5, the user's 3A) PROJECT's KNOB 3: LOAD (a used */
         int32_t st = ui.act == 3u ? 1 + (int32_t)ui.act2 : 0;   /* slot), NEW, CLEAR SONG, CLEAR TRACKS; left past */
-        st = clamp(st + steps, 0, project_used((uint32_t)song.g[G_SLOT] - 1u) ? 4 : 3);   /* the first: none picked */
+        st = clamp(st + steps, 0, PK3_LAST + 1 - (project_used((uint32_t)song.g[G_SLOT] - 1u) ? 0 : 1));   /* the first: */
+                                                                  /* none picked; then proj_k3's list to PK3_LAST (ui.c) */
         ui.act = st ? 3u : ui.act == 3u ? 0u : ui.act;
         ui.act2 = (uint8_t)(st ? st - 1 : 0);
         return;
@@ -2172,6 +2173,15 @@ static void act_do(void)
     switch (id) {
     case G_LOAD:                                          /* (Skiff U1) over the session: the dialog first ((U3, A2)
                                                            * when it changed since its last save or load) */
+#if SILLAGE_ENG_ACID
+        if (proj_k3() == PK3_DEMO) {                      /* ((branch ACID) ACID DEMO: as NEW, the dialog over changed music) */
+            ui.act = ui.act2 = 0;
+            if (project_changed())
+                confirm_open(CF_ACID_DEMO, k);
+            else
+                acid_demo();
+        } else
+#endif
         if (proj_k3() >= PK3_SONG) {                      /* ((2.5, 3A) KNOB 3 on CLEAR SONG, CLEAR TRACKS: asks */
             confirm_open(proj_k3() == PK3_SONG ? CF_CLEAR_SONG : CF_CLEAR_TRKS, k);
             ui.act = ui.act2 = 0;
@@ -2917,6 +2927,10 @@ static void ui_input(void)
                 (void)project_erase(ui.confirm_trk & 3u);
             } else if (kind == CF_NEW_PROJ) {
                 project_new();
+#if SILLAGE_ENG_ACID
+            } else if (kind == CF_ACID_DEMO) {
+                acid_demo();
+#endif
             } else if (kind == CF_CLEAR_SONG) {         /* ((2.5, 3A) SAVE > PROJECT's KNOB 3) */
                 song_wipe();
             } else if (kind == CF_CLEAR_TRKS) {

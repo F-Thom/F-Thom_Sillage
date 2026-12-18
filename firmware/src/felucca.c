@@ -150,6 +150,9 @@ static inline __attribute__((always_inline)) void *audio_far(void *p) { void *vo
 #endif
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
+#if SILLAGE_ENG_ACID
+#include "acid_demo.c"             /* (branch ACID) SAVE > PROJECT's ACID DEMO */
+#endif
 #if SILLAGE_BLE && !defined(FELUCCA_LOADER)
 #include "ble_sillage.c"                /* (midi-expansion) Bluetooth MIDI's glue: radio start, main loop */
 #endif

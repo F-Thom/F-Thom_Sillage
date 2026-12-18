@@ -68,7 +68,8 @@ _Static_assert(NTRK <= 8 && NPART <= VOICES_1CORE && VOICES_2CORE <= NVOICE * NP
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
 #define ENGI_SLICE 13u           /* reserved without FELUCCA_SLICE, as DIGITAL is without FELUCCA_FM4 */
 #define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - !FELUCCA_SLICE - !SILLAGE_ENG_SAMPLE - !SILLAGE_ENG_GRAIN - \
-                    !SILLAGE_ENG_VOICE - !SILLAGE_ENG_DRUMX - 4u) /* PHYS, LOFI, WHEEL and NOISE retired */
+                    !SILLAGE_ENG_VOICE - !SILLAGE_ENG_DRUMX - 4u + !!SILLAGE_ENG_ACID) /* PHYS, LOFI, WHEEL and NOISE
+                                                               * retired ((branch ACID) NOISE's slot: ACID) */
                                                                /* the engines one can pick: PRESETS, the EDIT layer,
                                                 * the editor, in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
@@ -265,6 +266,7 @@ static uint32_t gsid_get(int16_t *g, const uint8_t *b, uint32_t max)
 #define ENGI_PHYS 9u
 #define ENGI_DRUM 10u
 #define ENGI_NOISE 11u
+#define ENGI_ACID 11u            /* (branch ACID) ACID (eng_acid.c, SILLAGE_ENG_ACID) in the retired NOISE's slot */
 #define ENGI_DRUMX 14u           /* (Skiff) DRUM-X (eng_drumx.c): a drum track as DRUM's (seq.c drum_track) */
 /* PHYS MODEL DRUM (MODEL 4, before 1.0) -> the DRUM engine, its E values in place: {MODEL, TUNE, TONE, DECY,
  * SNAP, ACC, KICK 0..127, PERC 0..127} -> {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK 0..1, DRV 0}. 1 = it was one

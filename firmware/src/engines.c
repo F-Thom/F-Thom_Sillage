@@ -23,6 +23,9 @@ static void *eng_part(const track_t *t);
 #if FELUCCA_SLICE
 #include "eng_slice.c"
 #endif
+#if SILLAGE_ENG_ACID
+#include "eng_acid.c"           /* (branch ACID) ACID: the ATEK303 voice in fixed point (GPL-3.0-or-later) */
+#endif
 
 /* A track runs one engine at a time. Only the audio renderer touches this
  * shared state. A switch clears it after fading out the old engine. */
@@ -38,6 +41,9 @@ typedef union {
     fm6_note_t fm6[FM6_POLY];
 #if FELUCCA_SLICE
     int16_t slice[SLC_NV][SLC_RB];   /* SLICE's reverse windows */
+#endif
+#if SILLAGE_ENG_ACID
+    acid_part_t acid;
 #endif
 } eng_mem_t;
 static eng_mem_t eng_mem[NTRK] __attribute__((section(".pool")));
@@ -81,7 +87,11 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
     &ENG_FM4_GONE,               /* 9: PHYS retired; ID retained for migration */
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
+#if SILLAGE_ENG_ACID
+    &ENG_ACID,                   /* 11 (ENGI_ACID): the retired NOISE's slot */
+#else
     &ENG_FM4_GONE,                  /* 11 */
+#endif
     &ENG_FM6,                    /* 12 (ENGI_FM6) */
 #if FELUCCA_SLICE
     &ENG_SLICE,                  /* 13 (ENGI_SLICE) */
@@ -121,7 +131,7 @@ static uint32_t grain_va_preset(uint32_t pi){
 #define RETIRED_PRESET 8u   /* SYNTH PLUCK stands in for a retired sound in old data. */
 static int eng_retired(uint32_t e)
 {
-    return e == ENGI_PHYS || e == ENGI_LOFI || e == ENGI_WHEEL || e == ENGI_NOISE;
+    return e == ENGI_PHYS || e == ENGI_LOFI || e == ENGI_WHEEL || (e == ENGI_NOISE && !SILLAGE_ENG_ACID);
 }
 static void retired_values(int16_t *p)
 {
@@ -183,6 +193,9 @@ static const uint8_t ENGINE_ORDER[] = {
     5,                           /* VOICE */
 #endif
     6,                           /* TRIO */
+#if SILLAGE_ENG_ACID
+    ENGI_ACID,                   /* (branch ACID) */
+#endif
 #if SILLAGE_ENG_GRAIN
     8,                           /* GRAIN */
 #endif

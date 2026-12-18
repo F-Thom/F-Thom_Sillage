@@ -45,6 +45,9 @@ static int project_name(uint32_t slot, char *b);
 static int project_rename(uint32_t slot, const char *name);
 static int project_erase(uint32_t slot);   /* (1.2.1, #6) SAVE > PROJECT: DELETE, NEW (project.c) */
 static void project_new(void);
+#if SILLAGE_ENG_ACID
+static int acid_demo(void);                      /* (branch ACID) SAVE > PROJECT's ACID DEMO (acid_demo.c): 0 made */
+#endif
 static int step_page(uint32_t g) { return g == GR_ROLL; }   /* (Skiff 2.0) NOTES: the keys write (REC) or pick there */
 #define BANK_SLOTS 16u                         /* Skiff: the pattern bank (bank.c): A..P a track */
 static int bank_used(uint32_t k, uint32_t s);
@@ -399,7 +402,7 @@ static struct {
 enum { CF_NONE, CF_CLEAR_SEQ, CF_OVR_PROJ, CF_OVR_USER,
        CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER,
        CF_ERASE_BANK, CF_CLEAR_ENTRY, CF_LOAD_PROJ, CF_STORE_SCENE, CF_RESET_SET, CF_ERASE_PROJ, CF_NEW_PROJ,
-       CF_EMPTY_BANK, CF_CLEAR_UNUSED, CF_CLEAR_SONG, CF_CLEAR_TRKS, CF_COUNT };   /* ui.confirm: TOOLS' clears; SAVE
+       CF_EMPTY_BANK, CF_CLEAR_UNUSED, CF_CLEAR_SONG, CF_CLEAR_TRKS, CF_ACID_DEMO, CF_COUNT };   /* ui.confirm: TOOLS' clears; SAVE
                                    * over a used slot; USER ERASE; (Skiff phase 5) SAVE > PATTERNS: CLEAR an unused pattern; SONG:
                                    * CLEAR the entry; (Skiff U1) PROJECT LOAD over the session; ((2.0, #46) SAVE >
                                    * PATTERNS: EMPTY a pattern, CLEAR every unused one; (2.5, 3A) SAVE > PROJECT's KNOB 3:
@@ -2711,11 +2714,12 @@ static const char *bank_act_name(void)
 }
 /* (2.5, the user's 3A) SAVE > PROJECT's KNOB 3, what OCT+ does: LOAD (a used slot), NEW, CLEAR SONG, CLEAR TRACKS;
  * an empty slot's list starts at NEW. ui.act2: the step past the first while KNOB 3's picked (ui_input.c) */
-enum { PK3_LOAD, PK3_NEW, PK3_SONG, PK3_TRKS };
+enum { PK3_LOAD, PK3_NEW, PK3_SONG, PK3_TRKS, PK3_DEMO };   /* ((branch ACID) PK3_DEMO: ACID DEMO, the list's last) */
+#define PK3_LAST (SILLAGE_ENG_ACID ? PK3_DEMO : PK3_TRKS)
 static uint32_t proj_k3(void)
 {
     uint32_t a = (ui.act == 3u ? ui.act2 : 0u) + (project_used((uint32_t)song.g[G_SLOT] - 1u) ? 0u : 1u);
-    return a <= PK3_TRKS ? a : PK3_TRKS;
+    return a <= PK3_LAST ? a : PK3_LAST;
 }
 static const char *act_name(uint32_t c)          /* column c's action (the footer hint) */
 {
@@ -2728,7 +2732,7 @@ static const char *act_name(uint32_t c)          /* column c's action (the foote
     if (cur_page()->graph == GR_SLOTS && c == 1u)
         return ui.act == 2u && ui.act2 ? "NAME" : "DELETE";   /* ((1.2.1, #6) DELETE, one step further NAME) */
     if (cur_page()->graph == GR_SLOTS && id == G_LOAD) {   /* ((2.5, 3A) KNOB 3: LOAD, NEW ((1.2.1, #6) an empty */
-        static const char *const K3[4] = {"LOAD", "NEW", "CLEAR SONG", "CLEAR TRACKS"};   /* slot's), CLEAR SONG, */
+        static const char *const K3[5] = {"LOAD", "NEW", "CLEAR SONG", "CLEAR TRACKS", "ACID DEMO"};   /* slot's), CLEAR SONG, */
         return K3[proj_k3()];                                                         /* CLEAR TRACKS */
     }
     if (cur_page()->graph == GR_BANK)

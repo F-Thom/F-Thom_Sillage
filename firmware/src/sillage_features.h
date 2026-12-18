@@ -38,6 +38,12 @@
 #define FELUCCA_SLICE 0          /* SLICE (eng_slice.c, upstream's switch) and its BREAK and FUNK loops (22.4 KB) */
 #endif
 
+#ifndef SILLAGE_ENG_ACID
+#define SILLAGE_ENG_ACID 1       /* (branch ACID) ACID (eng_acid.c): a TB-303 voice after Animatek's ATEK303, in the engine
+                                  * slot of the retired NOISE (11: an old NOISE sound loads as ACID, not as SYNTH PLUCK);
+                                  * SEQ TOOLS G4 on a melodic track: ACID, a new 303 line (acid_gen.c) */
+#endif
+
 /* ---- MIDI ---- */
 #ifndef SILLAGE_CHORD_MIDI
 #define SILLAGE_CHORD_MIDI 1     /* chord keys (SCL > CHORD) on a MONO / LEGATO / UNISON track: the whole chord is played,

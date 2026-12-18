@@ -47,11 +47,15 @@ typedef struct {
     sks_skiff_t s;
     uint8_t cpal_cols[22];                     /* THEME CUSTOM's colours (ui.c CPAL_COLS: favorites.factory[14][8..29]) */
     uint8_t ml[30];                            /* MIDI LEARN's map (midi_learn.c ml_tab: favorites.factory[1][2..31]) */
-    uint8_t room[32];                         /* Sillage: bytes 8..15 hold track recording preferences */
+    uint8_t room[32];                         /* Sillage: bytes 8..15 hold track recording preferences; (branch ACID) */
+                                              /* byte 0 ACID DEMO's mark (acid_demo_seen) */
 } sks_t;
 #define SKS_MAGIC 0x534B5331u                  /* "SKS1" */
 #define SKS_REC_TRACK_OFFSET 8u
 #define SKS_MIDI_EXTRA_OFFSET 16u
+#define SKS_DEMO_OFFSET 0u                     /* (branch ACID) ACID_DEMO_SEEN once the first power-on loaded ACID DEMO */
+#define ACID_DEMO_SEEN 0xACu
+static uint8_t acid_demo_seen;                 /* (0 in older settings and on a new unit: the demo comes once, main.c) */
 _Static_assert(sizeof(sks_skiff_t) == 32u && ENGI_DIGITAL == 1u, "SKS1: favorites.factory[15], MIDI LEARN in row 1");
 
 /* Normalize in place; 1 = current, 2 = migrated, 0 = invalid. */
@@ -170,6 +174,7 @@ static int settings_import(void *b, int n)
     (void)settings_import_per(&p, sizeof p);
     memcpy(rec_track_prefs, s->room + SKS_REC_TRACK_OFFSET, sizeof rec_track_prefs);
     memcpy(mch_extra, s->room + SKS_MIDI_EXTRA_OFFSET, sizeof mch_extra);
+    acid_demo_seen = s->room[SKS_DEMO_OFFSET];
     s->palette = p.palette;
     sks_pack(s, (const uint8_t (*)[32])p.favorites.factory, p.favorites.user, p.favorites.filter);
     return 1;
@@ -188,4 +193,5 @@ static void settings_export(sks_t *s)
     sks_pack(s, (const uint8_t (*)[32])favorites.factory, favorites.user, favorites.filter);
     memcpy(s->room + SKS_REC_TRACK_OFFSET, rec_track_prefs, sizeof rec_track_prefs);
     memcpy(s->room + SKS_MIDI_EXTRA_OFFSET, mch_extra, sizeof mch_extra);
+    s->room[SKS_DEMO_OFFSET] = acid_demo_seen;
 }
